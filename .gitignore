@@ -1,0 +1,8 @@
+node_modules
+dist
+dist-ssr
+*.local
+.DS_Store
+.api-port
+server/saved_docs/*.mdx
+server/saved_docs/*.md
