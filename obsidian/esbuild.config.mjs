@@ -12,7 +12,7 @@ fs.mkdirSync(distDir, { recursive: true });
 await esbuild.build({
   entryPoints: [path.join(__dirname, 'main.tsx')],
   bundle: true,
-  external: ['obsidian', 'electron'],
+  external: ['obsidian', 'electron', '@codemirror/state', '@codemirror/view'],
   format: 'cjs',
   target: 'es2020',
   logLevel: 'info',

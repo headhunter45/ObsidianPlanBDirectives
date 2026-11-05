@@ -102,7 +102,11 @@ declare module 'obsidian' {
     registerMarkdownPostProcessor(
       postProcessor: (el: HTMLElement, ctx: MarkdownPostProcessorContext) => Promise<any> | void
     ): void;
+    registerEditorExtension(extension: any): void;
   }
+
+  export const editorLivePreviewField: any;
+  export const editorInfoField: any;
 
   export class PluginSettingTab {
     app: App;

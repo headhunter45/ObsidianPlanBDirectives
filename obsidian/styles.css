@@ -587,10 +587,189 @@
   margin: 10px 0;
   padding: 10px 12px;
   border-radius: 6px;
+  border-left: 3px solid rgba(99, 102, 241, 0.7);
   border: 1px solid rgba(99, 102, 241, 0.4);
   background-color: rgba(49, 46, 129, 0.16);
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
+
+.cd-directive-error {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-family: var(--font-monospace, ui-monospace, SFMono-Regular, Menlo, monospace);
+  color: #fda4af;
+  background-color: rgba(136, 19, 55, 0.65);
+  border: 1px solid rgba(244, 63, 94, 0.5);
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+.cd-directive-unknown {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-family: var(--font-monospace, ui-monospace, SFMono-Regular, Menlo, monospace);
+  color: var(--text-muted, #94a3b8);
+  background-color: var(--background-secondary, #0f172a);
+  border: 1px solid var(--background-modifier-border, #334155);
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+/* ==========================================================================
+   Obsidian CodeMirror 6 Live Preview Styles (Approach B)
+   ========================================================================== */
+
+.cm-line.cd-lp-line-hidden {
+  display: none !important;
+}
+
+.cm-line.cd-lp-line-active {
+  border-left: 2px solid rgba(99, 102, 241, 0.55);
+  padding-left: 10px !important;
+}
+
+.cm-line.cd-lp-line-inactive-editing {
+  border-left: 2px dashed rgba(245, 158, 11, 0.55);
+  padding-left: 10px !important;
+  opacity: 0.65;
+}
+
+.cm-line.cd-lp-line-error {
+  background-color: rgba(244, 63, 94, 0.08);
+  border-left: 2px solid rgba(244, 63, 94, 0.65);
+  padding-left: 8px !important;
+}
+
+.cd-lp-header-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 8px;
+  border-radius: 4px;
+  font-family: var(--font-monospace, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 11px;
+  line-height: 1.4;
+  cursor: pointer;
+  user-select: none;
+  border: 1px solid var(--background-modifier-border, #334155);
+  background-color: var(--background-secondary, #0f172a);
+  color: var(--text-muted, #cbd5e1);
+}
+
+.cd-lp-header-pill:hover {
+  border-color: var(--interactive-accent, #6366f1);
+  color: var(--text-normal, #f1f5f9);
+}
+
+.cd-lp-header-pill--true {
+  border-color: rgba(16, 185, 129, 0.45);
+  background-color: rgba(6, 78, 59, 0.25);
+}
+
+.cd-lp-header-pill--false {
+  border-color: rgba(100, 116, 139, 0.45);
+  background-color: rgba(15, 23, 42, 0.55);
+  opacity: 0.8;
+}
+
+.cd-lp-header-pill--warn {
+  border-color: rgba(245, 158, 11, 0.5);
+  background-color: rgba(120, 53, 15, 0.25);
+}
+
+.cd-lp-header-name {
+  font-weight: 700;
+  color: var(--text-accent, #818cf8);
+}
+
+.cd-lp-header-summary {
+  color: var(--text-muted, #94a3b8);
+}
+
+.cd-lp-status-tag {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 0 5px;
+  border-radius: 3px;
+  text-transform: uppercase;
+}
+
+.cd-lp-status-tag--true {
+  background-color: rgba(16, 185, 129, 0.22);
+  color: #6ee7b7;
+}
+
+.cd-lp-status-tag--false {
+  background-color: rgba(100, 116, 139, 0.25);
+  color: #94a3b8;
+}
+
+.cd-lp-status-tag--warn {
+  background-color: rgba(245, 158, 11, 0.25);
+  color: #fcd34d;
+}
+
+.cd-lp-status-tag--error {
+  background-color: rgba(244, 63, 94, 0.25);
+  color: #fda4af;
+}
+
+.cd-lp-eol-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+  padding: 0 6px;
+  border-radius: 3px;
+  font-family: var(--font-monospace, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 10px;
+  font-weight: 600;
+  user-select: none;
+  vertical-align: middle;
+}
+
+.cd-lp-footer-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px;
+  border-radius: 3px;
+  font-family: var(--font-monospace, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 10px;
+  color: var(--text-muted, #64748b);
+  background-color: rgba(15, 23, 42, 0.35);
+  border: 1px dashed var(--background-modifier-border, #334155);
+  cursor: pointer;
+  user-select: none;
+}
+
+.cd-lp-footer-pill:hover {
+  color: var(--text-normal, #e2e8f0);
+  border-color: var(--interactive-accent, #6366f1);
+}
+
+.cd-lp-inline-widget {
+  display: inline;
+  cursor: pointer;
+}
+
+.cd-lp-invalid-syntax {
+  text-decoration: wavy underline #f43f5e;
+  background-color: rgba(244, 63, 94, 0.12);
+  border-radius: 2px;
+}
+
+.cd-lp-color-swatch {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+}
+
 

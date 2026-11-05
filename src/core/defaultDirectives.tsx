@@ -15,9 +15,12 @@ export function createDefaultDirectives(): DirectiveRegistry {
       const show = ctx.evaluateCondition(ctx.attrs);
       if (!show) return null;
 
-      const isText = (ctx.node && ctx.node.type === 'textDirective') || ctx.kind === 'text';
-      if (isText) {
-        return ctx.children || ctx.label || null;
+      const isInline =
+        (ctx.node && (ctx.node.type === 'textDirective' || ctx.node.type === 'leafDirective')) ||
+        ctx.kind === 'text' ||
+        ctx.kind === 'leaf';
+      if (isInline) {
+        return <span>{ctx.children || ctx.label || null}</span>;
       }
 
       const { tag: Tag, unwrapSingleParagraph } = resolveStyledTag(ctx);
@@ -29,9 +32,12 @@ export function createDefaultDirectives(): DirectiveRegistry {
       const show = !ctx.evaluateCondition(ctx.attrs);
       if (!show) return null;
 
-      const isText = (ctx.node && ctx.node.type === 'textDirective') || ctx.kind === 'text';
-      if (isText) {
-        return ctx.children || ctx.label || null;
+      const isInline =
+        (ctx.node && (ctx.node.type === 'textDirective' || ctx.node.type === 'leafDirective')) ||
+        ctx.kind === 'text' ||
+        ctx.kind === 'leaf';
+      if (isInline) {
+        return <span>{ctx.children || ctx.label || null}</span>;
       }
 
       const { tag: Tag, unwrapSingleParagraph } = resolveStyledTag(ctx);

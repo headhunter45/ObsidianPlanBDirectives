@@ -26,6 +26,10 @@ import {
   CustomDirectivesSettingTab,
 } from './settings';
 import { StateInspectorLeaf, VIEW_TYPE_STATE_INSPECTOR } from './StateInspectorLeaf';
+import {
+  createLivePreviewExtension,
+  liveStateRefreshEffect,
+} from './livePreviewExtension';
 
 const DIRECTIVE_SYNTAX_REGEX = /(?:^|[^a-zA-Z0-9/]):{1,}[a-zA-Z][a-zA-Z0-9_-]*/;
 
@@ -182,11 +186,18 @@ export default class CustomDirectivesPlugin extends Plugin {
       }
     );
 
-    // Trigger initial re-render on any already-open Markdown Reading Views
+    this.registerEditorExtension(createLivePreviewExtension(this));
+
+    // Trigger initial re-render on any already-open Markdown Reading Views & Live Preview views
     setTimeout(() => {
       this.rerenderAllMarkdownPreviews();
+      this.notifyLivePreviewViews();
       this.refreshInspectorLeaves();
     }, 100);
+  }
+
+  getCurrentFilePath(): string {
+    return this.getTargetMarkdownFile()?.path || '';
   }
 
   private getTargetMarkdownFile(): TFile | null {
@@ -248,6 +259,8 @@ export default class CustomDirectivesPlugin extends Plugin {
   }
 
   private rerenderAllMountedSections(): void {
+    this.notifyLivePreviewViews();
+
     if (this.mountedSections.size === 0) {
       this.rerenderAllMarkdownPreviews();
       return;
@@ -255,6 +268,20 @@ export default class CustomDirectivesPlugin extends Plugin {
 
     for (const section of Array.from(this.mountedSections)) {
       this.renderDirectiveSection(section);
+    }
+  }
+
+  private notifyLivePreviewViews(): void {
+    const mdLeaves = this.app.workspace.getLeavesOfType('markdown');
+    for (const leaf of mdLeaves) {
+      const cm = (leaf.view as any)?.editor?.cm;
+      if (cm && typeof cm.dispatch === 'function') {
+        try {
+          cm.dispatch({
+            effects: liveStateRefreshEffect.of(Date.now()),
+          });
+        } catch {}
+      }
     }
   }
 

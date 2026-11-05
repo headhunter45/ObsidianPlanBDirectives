@@ -568,10 +568,7 @@ export function compileMarkdownWithDirectives(
             } catch (err: any) {
               logCompilerNotice(`Directive Error :${name}`, err?.message || 'Execution error');
               return (
-                <span
-                  key={key}
-                  className="inline-flex items-center gap-1 text-[11px] font-mono text-rose-300 bg-rose-950/80 border border-rose-700/60 px-2 py-0.5 rounded"
-                >
+                <span key={key} className="cd-directive-error">
                   [Error in :{name}: {err?.message || 'Execution error'}]
                 </span>
               );
@@ -581,12 +578,12 @@ export function compileMarkdownWithDirectives(
           return (
             <span
               key={key}
-              className="inline-flex items-center gap-1 text-xs font-mono text-slate-400 bg-slate-900 border border-slate-700/60 px-2 py-0.5 rounded"
+              className="cd-directive-unknown"
               title={`Unregistered directive: ${name}`}
             >
-              <span className="text-amber-400 font-bold">
+              <strong>
                 {kind === 'container' ? ':::' : kind === 'leaf' ? '::' : ':'}
-              </span>
+              </strong>
               {name}
               {label ? `[${label}]` : ''}
               {Object.keys(attrs).length > 0 ? `{${JSON.stringify(attrs)}}` : ''}
@@ -623,5 +620,102 @@ export function compileMarkdownWithDirectives(
       extractedState: extractStateFromFrontmatter({}, rootKey),
       error: errorMsg,
     };
+  }
+}
+
+/**
+ * Parses a container directive opening fence's attributes (`{...}`) and reports
+ * whether the syntax was accepted by `remark-directive`.
+ */
+export function parseContainerFenceLine(
+  name: string,
+  rawAttributes: string
+): { validSyntax: boolean; attributes: Record<string, string> } {
+  const trimmed = rawAttributes.trim();
+  if (!trimmed) {
+    return { validSyntax: true, attributes: {} };
+  }
+
+  // Must be `{...}` with balanced braces
+  if (!trimmed.startsWith('{') || !trimmed.endsWith('}')) {
+    return { validSyntax: false, attributes: {} };
+  }
+
+  const inner = trimmed.slice(1, -1);
+  const normalizedAttrs = `{${normalizeDirectiveAttributeBlock(inner)}}`;
+  const testDoc = `:::${name}${normalizedAttrs}\n:::`;
+
+  try {
+    const mdast = processor.runSync(processor.parse(testDoc)) as any;
+    const first = mdast?.children?.[0];
+    if (first && first.type === 'containerDirective' && first.name === name) {
+      return {
+        validSyntax: true,
+        attributes: first.attributes || {},
+      };
+    }
+    return { validSyntax: false, attributes: {} };
+  } catch {
+    return { validSyntax: false, attributes: {} };
+  }
+}
+
+/**
+ * Compiles a single inline (`:name[...]`) or leaf (`::name[...]`) directive slice
+ * for CodeMirror 6 Live Preview widgets without wrapping inline directives in a `<p>` tag.
+ */
+export function compileInlineDirectiveSlice(
+  rawSlice: string,
+  liveState: DocumentState,
+  registry: DirectiveRegistry,
+  updateState: (updater: StateUpdaterFn) => void
+): { validSyntax: boolean; element: React.ReactNode } {
+  try {
+    const normalized = rawSlice.replace(
+      /(:+[a-zA-Z0-9_-]+(?:\[[^\]]*\])?)\{([^}]*)\}/g,
+      (_full, prefix: string, attrsInner: string) => {
+        return `${prefix}{${normalizeDirectiveAttributeBlock(attrsInner)}}`;
+      }
+    );
+
+    const mdast = processor.runSync(processor.parse(normalized)) as any;
+    const first = mdast?.children?.[0];
+    if (!first) {
+      return { validSyntax: false, element: null };
+    }
+
+    const isDirectLeaf = first.type === 'leafDirective';
+    const isSingleTextDirectiveParagraph =
+      first.type === 'paragraph' &&
+      Array.isArray(first.children) &&
+      first.children.length === 1 &&
+      first.children[0]?.type === 'textDirective';
+
+    if (!isDirectLeaf && !isSingleTextDirectiveParagraph) {
+      return { validSyntax: false, element: null };
+    }
+
+    const compiled = compileMarkdownWithDirectives(
+      normalized,
+      liveState,
+      registry,
+      updateState
+    );
+
+    // Unwrap `<p dir="auto">...</p>` if the top-level fragment holds a single paragraph
+    let element = compiled.element;
+    if (React.isValidElement(element)) {
+      const fragChildren = (element as React.ReactElement<any>).props?.children;
+      if (Array.isArray(fragChildren) && fragChildren.length === 1) {
+        const onlyChild = fragChildren[0];
+        if (React.isValidElement(onlyChild) && onlyChild.type === 'p') {
+          element = (onlyChild as React.ReactElement<any>).props?.children;
+        }
+      }
+    }
+
+    return { validSyntax: true, element };
+  } catch {
+    return { validSyntax: false, element: null };
   }
 }
