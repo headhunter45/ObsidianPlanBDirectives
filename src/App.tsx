@@ -1,35 +1,47 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import yaml from 'yaml';
 import {
-  FileText,
   Plus,
   Trash2,
   Copy,
   Edit2,
   Sliders,
   Code2,
-  Layers,
   Server,
   Sparkles,
   Save,
-  CheckCircle,
-  AlertCircle,
 } from 'lucide-react';
 import { DocumentItem } from './types/document';
-import { GameStateData } from './types/gameState';
 import { PRESET_DOCUMENTS } from './samples/presetDocs';
-import { DEFAULT_GAME_STATE } from './engine/gameState';
-import { DEFAULT_DIRECTIVES_SOURCE } from './engine/defaultDirectives';
-import { compileDirectivesSource } from './engine/directiveEvaluator';
-import { compileMarkdownWithDirectives } from './engine/markdownCompiler';
+import {
+  DocumentState,
+  StateUpdaterFn,
+  DEFAULT_DOCUMENT_STATE,
+  extractStateFromFrontmatter,
+  updateMarkdownFrontmatterState,
+  DEFAULT_DIRECTIVES_SOURCE,
+  compileDirectivesSource,
+  compileMarkdownWithDirectives,
+} from './core';
 import { DocEditor } from './components/DocEditor';
 import { DocPreview } from './components/DocPreview';
-import { FloatingGameStateWindow } from './components/FloatingGameStateWindow';
+import { StateInspectorDock } from './components/StateInspectorDock';
 import { DirectivesPanel } from './components/DirectivesPanel';
 
-const STORAGE_KEY_DOCS = 'mdx_preview_documents_v1';
-const STORAGE_KEY_ACTIVE_DOC_ID = 'mdx_preview_active_doc_id_v1';
-const STORAGE_KEY_GAME_STATE = 'mdx_preview_gamestate_v1';
-const STORAGE_KEY_DIRECTIVES = 'mdx_preview_directives_v1';
+const STORAGE_KEY_DOCS = 'mdx_preview_documents_v2';
+const STORAGE_KEY_ACTIVE_DOC_ID = 'mdx_preview_active_doc_id_v2';
+const STORAGE_KEY_DIRECTIVES = 'mdx_preview_directives_v2';
+
+function parseDocFrontmatterState(markdown: string): DocumentState {
+  try {
+    const match = markdown.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+    if (match) {
+      const parsed = yaml.parse(match[1]) || {};
+      return extractStateFromFrontmatter(parsed, 'state');
+    }
+  } catch {}
+  return JSON.parse(JSON.stringify(DEFAULT_DOCUMENT_STATE));
+}
 
 export function App() {
   // --- Documents State ---
@@ -54,16 +66,45 @@ export function App() {
     return PRESET_DOCUMENTS[0].id;
   });
 
-  // --- GameState State ---
-  const [gameState, setGameState] = useState<GameStateData>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY_GAME_STATE);
-      if (saved) return JSON.parse(saved);
-    } catch (e) {
-      console.warn('Failed to load saved GameState from localStorage', e);
-    }
-    return DEFAULT_GAME_STATE;
-  });
+  // Active document object
+  const activeDoc = useMemo(() => {
+    return documents.find((d) => d.id === activeDocId) || documents[0] || PRESET_DOCUMENTS[0];
+  }, [documents, activeDocId]);
+
+  // Default state parsed from the active document's YAML frontmatter
+  const defaultState = useMemo(() => {
+    return parseDocFrontmatterState(activeDoc.content);
+  }, [activeDoc.content]);
+
+  // Working copy of state (liveState) per document ID for temporary GUI testing
+  const [liveStateByDoc, setLiveStateByDoc] = useState<Record<string, DocumentState>>(() => ({
+    [activeDoc.id]: parseDocFrontmatterState(activeDoc.content),
+  }));
+
+  // Ensure activeDoc has a liveState entry when switching documents
+  useEffect(() => {
+    setLiveStateByDoc((prev) => {
+      if (prev[activeDoc.id]) return prev;
+      return {
+        ...prev,
+        [activeDoc.id]: parseDocFrontmatterState(activeDoc.content),
+      };
+    });
+  }, [activeDoc.id, activeDoc.content]);
+
+  const liveState: DocumentState = useMemo(() => {
+    return liveStateByDoc[activeDoc.id] || defaultState;
+  }, [liveStateByDoc, activeDoc.id, defaultState]);
+
+  const setLiveState = useCallback(
+    (nextState: DocumentState) => {
+      setLiveStateByDoc((prev) => ({
+        ...prev,
+        [activeDoc.id]: nextState,
+      }));
+    },
+    [activeDoc.id]
+  );
 
   // --- Directives Source Code State ---
   const [directivesSource, setDirectivesSource] = useState<string>(() => {
@@ -76,18 +117,30 @@ export function App() {
     return DEFAULT_DIRECTIVES_SOURCE;
   });
 
-  // --- UI Panes State ---
-  const [isGameStateOpen, setIsGameStateOpen] = useState(true);
+  // --- UI Panes State (State Inspector Dock hidden by default, non-draggable) ---
+  const [isInspectorOpen, setIsInspectorOpen] = useState(false);
   const [isDirectivesOpen, setIsDirectivesOpen] = useState(false);
   const [directivesHeight, setDirectivesHeight] = useState(240);
-  const [splitRatio, setSplitRatio] = useState(0.48); // Left width percentage (0.0 to 1.0)
+  const [splitRatio, setSplitRatio] = useState(0.48);
   const isDraggingSplit = useRef(false);
+
+  // Keyboard shortcut Cmd/Ctrl + Shift + S to toggle State Inspector Dock
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const isMod = e.metaKey || e.ctrlKey;
+      if (isMod && e.shiftKey && (e.key === 's' || e.key === 'S')) {
+        e.preventDefault();
+        setIsInspectorOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   // --- Server API Health State ---
   const [apiOnline, setApiOnline] = useState<boolean | null>(null);
   const [apiPort, setApiPort] = useState<number | null>(null);
 
-  // Check backend API connection
   useEffect(() => {
     fetch('/api/health')
       .then((res) => res.json())
@@ -116,15 +169,6 @@ export function App() {
     } catch {}
   }, [activeDocId]);
 
-  // Save GameState to localStorage
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_GAME_STATE, JSON.stringify(gameState));
-    } catch (e) {
-      console.error('Failed to save GameState to localStorage', e);
-    }
-  }, [gameState]);
-
   // Save Directives Source to localStorage
   useEffect(() => {
     try {
@@ -134,19 +178,12 @@ export function App() {
     }
   }, [directivesSource]);
 
-  // Active document object
-  const activeDoc = useMemo(() => {
-    return documents.find((d) => d.id === activeDocId) || documents[0] || PRESET_DOCUMENTS[0];
-  }, [documents, activeDocId]);
-
   // --- Debounced Compilation States (1000ms delay after typing stops) ---
   const [compiledDocContent, setCompiledDocContent] = useState(activeDoc.content);
   const [isCompilingDoc, setIsCompilingDoc] = useState(false);
   const lastActiveDocId = useRef(activeDoc.id);
 
-  // Debounce doc content recompilation
   useEffect(() => {
-    // If user switched documents, compile immediately without delay
     if (lastActiveDocId.current !== activeDoc.id) {
       lastActiveDocId.current = activeDoc.id;
       setCompiledDocContent(activeDoc.content);
@@ -200,15 +237,44 @@ export function App() {
   }, [compiledDirectivesSource]);
 
   // Update document content
-  const handleContentChange = (newContent: string) => {
-    setDocuments((prev) =>
-      prev.map((doc) =>
-        doc.id === activeDoc.id
-          ? { ...doc, content: newContent, updatedAt: Date.now() }
-          : doc
-      )
-    );
-  };
+  const handleContentChange = useCallback(
+    (newContent: string) => {
+      setDocuments((prev) =>
+        prev.map((doc) =>
+          doc.id === activeDoc.id ? { ...doc, content: newContent, updatedAt: Date.now() } : doc
+        )
+      );
+    },
+    [activeDoc.id]
+  );
+
+  // Directive context updateState((oldDefaultState, liveState) => newDefaultState)
+  // Persists the returned state to the document's YAML frontmatter (defaultState) without overwriting liveState.
+  const handleDirectiveUpdateState = useCallback(
+    (updater: StateUpdaterFn) => {
+      const nextDefault = updater(defaultState, liveState);
+      const updatedMarkdown = updateMarkdownFrontmatterState(
+        activeDoc.content,
+        nextDefault,
+        'state'
+      );
+      handleContentChange(updatedMarkdown);
+      setCompiledDocContent(updatedMarkdown);
+    },
+    [defaultState, liveState, activeDoc.content, handleContentChange]
+  );
+
+  // GUI "Save to Frontmatter" button: writes liveState into YAML frontmatter defaultState
+  const handleSaveLiveToDefault = useCallback(() => {
+    const updatedMarkdown = updateMarkdownFrontmatterState(activeDoc.content, liveState, 'state');
+    handleContentChange(updatedMarkdown);
+    setCompiledDocContent(updatedMarkdown);
+  }, [activeDoc.content, liveState, handleContentChange]);
+
+  // GUI "Reset" button: restores liveState from YAML frontmatter defaultState
+  const handleResetLiveToDefault = useCallback(() => {
+    setLiveState(JSON.parse(JSON.stringify(defaultState)));
+  }, [defaultState, setLiveState]);
 
   // Document Management Actions
   const handleCreateNewDoc = () => {
@@ -222,24 +288,35 @@ export function App() {
       updatedAt: Date.now(),
       content: `---
 title: "${title.trim()}"
-scene: "${gameState.currentScene}"
-author: "Author"
+state:
+  data:
+    my_custom_object:
+      a_string_value: "hello world"
+  variables:
+    f_handoff_done: true
+    n_times_talked_to_bubba: 2
+    s_firm_name: "The Big Legal Law Offices"
+    s_posture:
+      value: "honest"
+      options:
+        - "honest"
+        - "cheap"
+    arrays:
+      metCharacters:
+        - "Karina Svea"
+      visitedScenes:
+        - "Toby's Office"
 ---
 
 # ${title.trim()}
 
-Welcome to this dynamic document!
+Firm Name: :var[s_firm_name] | Posture: :var[s_posture]
 
-:::dialogue{speaker="Phoenix Wright" mood="confident"}
-Here is a new dialogue block linked to GameState!
+:::if{flag="f_handoff_done"}
+This block is visible because \`f_handoff_done\` is truthy.
 :::
 
-Current scene: :var[currentScene]
-Trial active: :flag[isTrialActive]
-
-:::if{cond="flag('isTrialActive')"}
-This block is visible because the trial flag is active!
-:::
+:color[Highlighted note in hex color]{hex="#38bdf8"}
 `,
     };
 
@@ -279,7 +356,6 @@ This block is visible because the trial flag is active!
     }
   };
 
-  // Save to API backend if connected
   const handleSaveToApi = async () => {
     try {
       const res = await fetch('/api/docs/save', {
@@ -302,25 +378,17 @@ This block is visible because the trial flag is active!
     }
   };
 
-  // Compile MDX with Directives and current GameState from debounced content
+  // Compile Markdown with Directives and current liveState
   const compiledResult = useMemo(() => {
-    try {
-      return compileMarkdownWithDirectives(
-        compiledDocContent,
-        gameState,
-        directiveRegistry,
-        setGameState
-      );
-    } catch (err: any) {
-      return {
-        element: null,
-        frontmatter: {},
-        error: err?.message || String(err),
-      };
-    }
-  }, [compiledDocContent, gameState, directiveRegistry]);
+    return compileMarkdownWithDirectives(
+      compiledDocContent,
+      liveState,
+      directiveRegistry,
+      handleDirectiveUpdateState,
+      'state'
+    );
+  }, [compiledDocContent, liveState, directiveRegistry, handleDirectiveUpdateState]);
 
-  // Handle horizontal split dragging
   const handleSplitMouseDown = (e: React.MouseEvent) => {
     e.preventDefault();
     isDraggingSplit.current = true;
@@ -341,6 +409,8 @@ This block is visible because the trial flag is active!
     window.addEventListener('mouseup', handleMouseUp);
   };
 
+  const isLiveDirty = JSON.stringify(defaultState) !== JSON.stringify(liveState);
+
   return (
     <div className="flex flex-col h-screen w-screen bg-slate-950 text-slate-100 overflow-hidden font-sans">
       {/* Top Navbar */}
@@ -353,10 +423,10 @@ This block is visible because the trial flag is active!
             </div>
             <div>
               <span className="font-bold text-sm tracking-wide bg-gradient-to-r from-indigo-300 via-indigo-100 to-amber-200 bg-clip-text text-transparent">
-                MDX Preview
+                MDX Directives
               </span>
               <span className="ml-1.5 text-[10px] uppercase font-mono px-1.5 py-0.5 rounded bg-indigo-950 text-indigo-400 border border-indigo-800/60 font-semibold">
-                POC
+                Shared Core
               </span>
             </div>
           </div>
@@ -368,7 +438,7 @@ This block is visible because the trial flag is active!
             <select
               value={activeDoc.id}
               onChange={(e) => setActiveDocId(e.target.value)}
-              className="bg-slate-950 border border-slate-700 hover:border-slate-600 rounded px-2.5 py-1 text-xs font-medium text-slate-200 focus:outline-none focus:border-indigo-500 cursor-pointer max-w-[200px] truncate"
+              className="bg-slate-950 border border-slate-700 hover:border-slate-600 rounded px-2.5 py-1 text-xs font-medium text-slate-200 focus:outline-none focus:border-indigo-500 cursor-pointer max-w-[220px] truncate"
             >
               {documents.map((d) => (
                 <option key={d.id} value={d.id}>
@@ -410,14 +480,11 @@ This block is visible because the trial flag is active!
 
         {/* Center / Right Control Buttons */}
         <div className="flex items-center gap-2">
-          {/* Backend API Indicator */}
           <div
             className={`hidden md:flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono border ${
               apiOnline === true
                 ? 'bg-emerald-950/60 text-emerald-300 border-emerald-800/50'
-                : apiOnline === false
-                ? 'bg-slate-900 text-slate-400 border-slate-800'
-                : 'bg-slate-900 text-slate-500 border-slate-800'
+                : 'bg-slate-900 text-slate-400 border-slate-800'
             }`}
             title={
               apiOnline
@@ -453,50 +520,74 @@ This block is visible because the trial flag is active!
             <Code2 className="w-3.5 h-3.5" />
             <span>Directives Code</span>
             {directiveCompileError && (
-              <span className="w-2 h-2 rounded-full bg-rose-500" title="Syntax error in directives" />
+              <span
+                className="w-2 h-2 rounded-full bg-rose-500"
+                title="Syntax error in directives"
+              />
             )}
           </button>
 
-          {/* Toggle GameState Floating Inspector Button */}
+          {/* Toggle Collapsible Right-Side State Inspector Dock */}
           <button
-            onClick={() => setIsGameStateOpen((prev) => !prev)}
+            onClick={() => setIsInspectorOpen((prev) => !prev)}
+            title="Toggle State Inspector Dock (Cmd/Ctrl+Shift+S)"
             className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium transition-colors ${
-              isGameStateOpen
+              isInspectorOpen
                 ? 'bg-amber-600 text-white shadow-sm'
                 : 'bg-slate-800/80 text-slate-300 hover:text-white hover:bg-slate-800'
             }`}
           >
             <Sliders className="w-3.5 h-3.5" />
-            <span>GameState Inspector</span>
+            <span>State Inspector</span>
+            {isLiveDirty && (
+              <span
+                className="w-2 h-2 rounded-full bg-amber-300"
+                title="Live state has unsaved modifications"
+              />
+            )}
           </button>
         </div>
       </header>
 
-      {/* Main Split Content Area */}
+      {/* Main Split Content Area + Collapsible Right Dock */}
       <div className="flex-1 flex overflow-hidden relative">
-        {/* Left Side: Markdown / MDX Editor */}
-        <div style={{ width: `${splitRatio * 100}%` }} className="h-full overflow-hidden">
-          <DocEditor
-            value={activeDoc.content}
-            onChange={handleContentChange}
-            title={activeDoc.title}
-            isCompiling={isCompilingDoc}
-          />
+        {/* Editor + Preview Split Area */}
+        <div className="flex-1 flex overflow-hidden relative">
+          {/* Left Side: Markdown / MDX Editor */}
+          <div style={{ width: `${splitRatio * 100}%` }} className="h-full overflow-hidden">
+            <DocEditor
+              value={activeDoc.content}
+              onChange={handleContentChange}
+              title={activeDoc.title}
+              isCompiling={isCompilingDoc}
+            />
+          </div>
+
+          {/* Resizable Divider Handle */}
+          <div
+            onMouseDown={handleSplitMouseDown}
+            className="w-1.5 bg-slate-900 hover:bg-indigo-500 cursor-col-resize flex items-center justify-center transition-colors z-10 shrink-0 group"
+            title="Drag left/right to resize panes"
+          >
+            <div className="w-0.5 h-8 bg-slate-700 rounded group-hover:bg-white" />
+          </div>
+
+          {/* Right Side: Live Dynamic Preview */}
+          <div style={{ width: `${(1 - splitRatio) * 100}%` }} className="h-full overflow-hidden">
+            <DocPreview compiled={compiledResult} isCompiling={isCompilingDoc} />
+          </div>
         </div>
 
-        {/* Resizable Divider Handle */}
-        <div
-          onMouseDown={handleSplitMouseDown}
-          className="w-1.5 bg-slate-900 hover:bg-indigo-500 cursor-col-resize flex items-center justify-center transition-colors z-10 shrink-0 group"
-          title="Drag left/right to resize panes"
-        >
-          <div className="w-0.5 h-8 bg-slate-700 rounded group-hover:bg-white" />
-        </div>
-
-        {/* Right Side: Live Dynamic Preview */}
-        <div style={{ width: `${(1 - splitRatio) * 100}%` }} className="h-full overflow-hidden">
-          <DocPreview compiled={compiledResult} isCompiling={isCompilingDoc} />
-        </div>
+        {/* Collapsible Right-Side State Inspector Dock (Hidden by default, non-draggable) */}
+        <StateInspectorDock
+          isOpen={isInspectorOpen}
+          onClose={() => setIsInspectorOpen(false)}
+          defaultState={defaultState}
+          liveState={liveState}
+          onChangeLiveState={setLiveState}
+          onSaveToDefault={handleSaveLiveToDefault}
+          onResetToDefault={handleResetLiveToDefault}
+        />
       </div>
 
       {/* Bottom Panel: Directives & Custom Handlers Code Editor */}
@@ -510,15 +601,6 @@ This block is visible because the trial flag is active!
         setHeight={setDirectivesHeight}
         isCompiling={isCompilingDirectives}
       />
-
-      {/* Floating Draggable & Resizable GameState Inspector Window */}
-      <FloatingGameStateWindow
-        isOpen={isGameStateOpen}
-        onClose={() => setIsGameStateOpen(false)}
-        state={gameState}
-        setState={setGameState}
-      />
     </div>
   );
 }
-

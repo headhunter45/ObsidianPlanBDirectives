@@ -1,0 +1,34 @@
+import esbuild from 'esbuild';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const distDir = path.join(__dirname, 'dist');
+
+fs.mkdirSync(distDir, { recursive: true });
+
+await esbuild.build({
+  entryPoints: [path.join(__dirname, 'main.tsx')],
+  bundle: true,
+  external: ['obsidian', 'electron'],
+  format: 'cjs',
+  target: 'es2020',
+  logLevel: 'info',
+  sourcemap: false,
+  treeShaking: true,
+  outfile: path.join(distDir, 'main.js'),
+});
+
+fs.copyFileSync(
+  path.join(__dirname, 'manifest.json'),
+  path.join(distDir, 'manifest.json')
+);
+fs.copyFileSync(
+  path.join(__dirname, 'styles.css'),
+  path.join(distDir, 'styles.css')
+);
+
+console.log('Obsidian plugin build complete: obsidian/dist/{main.js, manifest.json, styles.css}');
+

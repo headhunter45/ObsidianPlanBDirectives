@@ -9,6 +9,7 @@
     "dev:client": "vite",
     "dev:server": "tsx watch server/index.ts",
     "build": "tsc && vite build",
+    "build:obsidian": "node obsidian/esbuild.config.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

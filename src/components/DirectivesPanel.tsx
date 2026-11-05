@@ -14,7 +14,7 @@ import {
   Search,
   Clock,
 } from 'lucide-react';
-import { DEFAULT_DIRECTIVES_SOURCE } from '../engine/defaultDirectives';
+import { DEFAULT_DIRECTIVES_SOURCE } from '../core/defaultDirectives';
 import { SearchReplaceBar, searchHighlightExtension } from './SearchReplaceBar';
 
 interface DirectivesPanelProps {
@@ -230,14 +230,14 @@ export const DirectivesPanel: React.FC<DirectivesPanelProps> = ({
               <h4 className="font-semibold text-slate-100 text-sm">Directive Context Properties:</h4>
               <ul className="list-disc list-inside space-y-1 bg-slate-950 p-3 rounded font-mono text-[11px] text-slate-300">
                 <li><code>kind</code>: 'text' | 'leaf' | 'container'</li>
-                <li><code>name</code>: directive name (e.g. 'if', 'dialogue', 'var')</li>
-                <li><code>label</code>: bracketed text (e.g. :badge[Label])</li>
-                <li><code>attrs</code>: record of attributes (e.g. {`{ speaker: "Phoenix" }`})</li>
-                <li><code>state</code>: current GameState (flags, numbers, strings, inventory, metCharacters)</li>
-                <li><code>children</code>: pre-rendered React children (for container directives)</li>
-                <li><code>evaluateCondition(expr)</code>: evaluates a logical condition against state</li>
-                <li><code>evaluateExpression(expr)</code>: evaluates a numeric or string expression</li>
-                <li><code>updateState(updaterFn)</code>: mutates GameState directly from interactive directives!</li>
+                <li><code>name</code>: directive name (e.g. 'if', 'color', 'var')</li>
+                <li><code>label</code>: bracketed text (e.g. :color[some text]&#123;hex="#123456"&#125;)</li>
+                <li><code>attrs</code>: record of attributes (e.g. {`{ var: "s_posture", isNot: "cheap" }`})</li>
+                <li><code>state</code>: working copy of YAML state (<code>data</code>, <code>variables</code>, <code>arrays</code>)</li>
+                <li><code>children</code>: pre-rendered React children</li>
+                <li><code>evaluateCondition(expr)</code>: evaluates declarative condition attrs or expression string</li>
+                <li><code>evaluateExpression(expr)</code>: evaluates JS expression string against state</li>
+                <li><code>updateState((oldDefault, liveState) =&gt; newDefault)</code>: saves new default state to YAML frontmatter</li>
               </ul>
 
               <h4 className="font-semibold text-slate-100 text-sm">Example Custom Directive:</h4>

@@ -1,0 +1,192 @@
+import yaml from 'yaml';
+import { DocumentState, EnumVariable, ScalarValue, VariableValue } from './types';
+import { logCompilerNotice } from './logger';
+
+export const DEFAULT_DOCUMENT_STATE: DocumentState = {
+  data: {
+    my_custom_object: {
+      top_folder: {
+        sub_folder: {
+          a_flag: true,
+          a_number: 7,
+          an_array: [false, 'two', 3],
+          a_sub_object: {
+            first_key: 9,
+            second_key: 10,
+          },
+          a_string: 'blah blah blah',
+        },
+        a_string_value: 'hello world',
+      },
+      empty_folder: null,
+    },
+  },
+  variables: {
+    f_handoff_done: true,
+    f_knows_secret_a: true,
+    f_knows_secret_b: true,
+    f_knows_secret_c: true,
+    f_karina_revealed: true,
+    f_karina_decides: true,
+    f_karina_refuses: true,
+    n_times_talked_to_bubba: 2,
+    s_firm_name: 'The Big Legal Law Offices',
+    s_posture: {
+      value: 'honest',
+      options: ['honest', 'cheap'],
+    },
+  },
+  arrays: {
+    metCharacters: ['Karina Svea', 'Sean Gaye', 'Ben Dover'],
+    visitedScenes: ["Toby's Office", 'Big Legal Lobby', 'Court Hall', 'Court Room'],
+  },
+};
+
+export function isEnumVariable(val: unknown): val is EnumVariable {
+  return (
+    typeof val === 'object' &&
+    val !== null &&
+    !Array.isArray(val) &&
+    'value' in val &&
+    'options' in val &&
+    Array.isArray((val as EnumVariable).options)
+  );
+}
+
+export function resolveScalarValue(val: unknown): ScalarValue | undefined {
+  if (isEnumVariable(val)) {
+    return val.value;
+  }
+  if (typeof val === 'boolean' || typeof val === 'number' || typeof val === 'string') {
+    return val;
+  }
+  return undefined;
+}
+
+export function cloneDocumentState(state: DocumentState): DocumentState {
+  return JSON.parse(JSON.stringify(state));
+}
+
+/**
+ * Extracts and normalizes DocumentState from parsed YAML frontmatter.
+ * Supports arrays nested under either `state.variables.arrays` or `state.arrays`.
+ */
+export function extractStateFromFrontmatter(
+  frontmatter: Record<string, any> | null | undefined,
+  rootKey = 'state'
+): DocumentState {
+  if (!frontmatter || typeof frontmatter !== 'object') {
+    return { data: {}, variables: {}, arrays: {} };
+  }
+
+  const rawState = frontmatter[rootKey];
+  if (!rawState || typeof rawState !== 'object') {
+    return { data: {}, variables: {}, arrays: {} };
+  }
+
+  const data: Record<string, any> =
+    rawState.data && typeof rawState.data === 'object' && !Array.isArray(rawState.data)
+      ? JSON.parse(JSON.stringify(rawState.data))
+      : {};
+
+  const variables: Record<string, VariableValue> = {};
+  const arrays: Record<string, ScalarValue[]> = {};
+
+  const rawVariables =
+    rawState.variables && typeof rawState.variables === 'object' && !Array.isArray(rawState.variables)
+      ? rawState.variables
+      : {};
+
+  for (const [key, val] of Object.entries(rawVariables)) {
+    if (key === 'arrays' && val && typeof val === 'object' && !Array.isArray(val)) {
+      for (const [arrKey, arrVal] of Object.entries(val as Record<string, any>)) {
+        if (Array.isArray(arrVal)) {
+          arrays[arrKey] = arrVal
+            .map((item) => resolveScalarValue(item))
+            .filter((item): item is ScalarValue => item !== undefined);
+        }
+      }
+      continue;
+    }
+
+    if (isEnumVariable(val)) {
+      variables[key] = {
+        value: val.value,
+        options: Array.isArray(val.options) ? [...val.options] : [],
+      };
+    } else if (typeof val === 'boolean' || typeof val === 'number' || typeof val === 'string') {
+      variables[key] = val;
+    } else if (val !== null && val !== undefined) {
+      variables[key] = String(val);
+    }
+  }
+
+  // Also support top-level `state.arrays` if present
+  if (rawState.arrays && typeof rawState.arrays === 'object' && !Array.isArray(rawState.arrays)) {
+    for (const [arrKey, arrVal] of Object.entries(rawState.arrays as Record<string, any>)) {
+      if (Array.isArray(arrVal)) {
+        arrays[arrKey] = arrVal
+          .map((item) => resolveScalarValue(item))
+          .filter((item): item is ScalarValue => item !== undefined);
+      }
+    }
+  }
+
+  return { data, variables, arrays };
+}
+
+/**
+ * Converts a DocumentState back into the canonical YAML structure under `state:`.
+ */
+export function stateToRawYamlObject(state: DocumentState): Record<string, any> {
+  const variablesOut: Record<string, any> = {};
+  for (const [k, v] of Object.entries(state.variables)) {
+    if (isEnumVariable(v)) {
+      variablesOut[k] = {
+        value: v.value,
+        options: [...v.options],
+      };
+    } else {
+      variablesOut[k] = v;
+    }
+  }
+
+  if (Object.keys(state.arrays).length > 0) {
+    variablesOut.arrays = { ...state.arrays };
+  }
+
+  return {
+    data: state.data,
+    variables: variablesOut,
+  };
+}
+
+/**
+ * Updates the YAML frontmatter in a raw markdown document with the given DocumentState.
+ */
+export function updateMarkdownFrontmatterState(
+  markdown: string,
+  newState: DocumentState,
+  rootKey = 'state'
+): string {
+  const fmRegex = /^---\r?\n([\s\S]*?)\r?\n---(\r?\n|$)/;
+  const match = markdown.match(fmRegex);
+
+  let parsedFm: Record<string, any> = {};
+  let body = markdown;
+
+  if (match) {
+    try {
+      parsedFm = yaml.parse(match[1]) || {};
+    } catch (err: any) {
+      logCompilerNotice('YAML Frontmatter Parse Warning', err?.message || String(err));
+      parsedFm = {};
+    }
+    body = markdown.slice(match[0].length);
+  }
+
+  parsedFm[rootKey] = stateToRawYamlObject(newState);
+
+  const yamlStr = yaml.stringify(parsedFm, { indent: 2 }).trimEnd();
+  return `---\n${yamlStr}\n---\n${body.startsWith('\n') ? body : '\n' + body}`;
+}

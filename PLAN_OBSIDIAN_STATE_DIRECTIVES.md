@@ -285,12 +285,12 @@ Replaces the floating draggable window with a collapsible right-side dock. This 
 
 ---
 
-## 7. Obsidian Plugin Specification (`obsidian-custom-directives`)
+## 7. Obsidian Plugin Specification (`custom-directives`)
 
 ### 7.1 Plugin Metadata
-- **Plugin ID**: `obsidian-custom-directives`
-- **Plugin Name**: `obsidian-custom-directives`
-- **Min App Version**: `1.0.0`
+- **Plugin ID**: `custom-directives`
+- **Plugin Name**: `Custom Directives`
+- **Min App Version**: `1.5.0`
 - **Default Vault Script Path**: `scripts/custom-directives.js`
   - Users can configure this in plugin settings to point to any JavaScript file in the vault exporting custom directives.
 
@@ -333,24 +333,24 @@ Before the plugin is approved and submitted to the official Obsidian Community P
    If the `plugins` folder does not exist, create it.
 
 4. **Create the Plugin Directory**:
-   Create a new directory inside `plugins` named exactly `obsidian-custom-directives`:
+   Create a new directory inside `plugins` named `custom-directives`:
    ```bash
-   mkdir -p "<vault-root>/.obsidian/plugins/obsidian-custom-directives"
+   mkdir -p "<vault-root>/.obsidian/plugins/custom-directives"
    ```
 
 5. **Copy the Build Artifacts**:
    Copy the three output files into that folder:
    ```bash
-   cp Experiments/mdx-preview/obsidian/dist/main.js "<vault-root>/.obsidian/plugins/obsidian-custom-directives/"
-   cp Experiments/mdx-preview/obsidian/dist/manifest.json "<vault-root>/.obsidian/plugins/obsidian-custom-directives/"
-   cp Experiments/mdx-preview/obsidian/dist/styles.css "<vault-root>/.obsidian/plugins/obsidian-custom-directives/"
+   cp Experiments/mdx-preview/obsidian/dist/main.js "<vault-root>/.obsidian/plugins/custom-directives/"
+   cp Experiments/mdx-preview/obsidian/dist/manifest.json "<vault-root>/.obsidian/plugins/custom-directives/"
+   cp Experiments/mdx-preview/obsidian/dist/styles.css "<vault-root>/.obsidian/plugins/custom-directives/"
    ```
 
 6. **Enable Community Plugins in Obsidian**:
    - In Obsidian, open **Settings** -> **Community plugins**.
    - If **Restricted mode** is on, click **Turn on community plugins**.
    - Under **Installed plugins**, click **Check for updates** or the reload refresh icon.
-   - You will see **obsidian-custom-directives** in the list.
+   - You will see **Custom Directives** in the list.
    - Toggle the switch to **ON** to enable the plugin.
 
 7. **Verify Setup**:

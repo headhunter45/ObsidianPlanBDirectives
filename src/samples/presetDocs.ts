@@ -2,204 +2,187 @@ import { DocumentItem } from '../types/document';
 
 export const PRESET_DOCUMENTS: DocumentItem[] = [
   {
-    id: 'trial-cross-examination',
-    title: 'Trial: Cross-Examination of Frank Sahwit',
+    id: 'legal-office-handoff',
+    title: 'Case File: The Big Legal Law Offices',
     updatedAt: Date.now(),
     content: `---
-title: "The First Turnabout — Courtroom Cross-Examination"
+title: "Case File: Handoff and Investigation"
 author: "Plan B Narrative Engine"
-scene: "District Courtroom No. 4"
-turn: 4
-witness: "Frank Sahwit"
-defense: "Phoenix Wright"
-prosecution: "Miles Edgeworth"
+state:
+  data:
+    my_custom_object:
+      top_folder:
+        sub_folder:
+          a_flag: true
+          a_number: 7
+          an_array:
+            - false
+            - "two"
+            - 3
+          a_sub_object:
+            first_key: 9
+            second_key: 10
+          a_string: "blah blah blah"
+        a_string_value: "hello world"
+      empty_folder:
+  variables:
+    f_handoff_done: true
+    f_knows_secret_a: true
+    f_knows_secret_b: true
+    f_knows_secret_c: true
+    f_karina_revealed: true
+    f_karina_decides: true
+    f_karina_refuses: false
+    n_times_talked_to_bubba: 2
+    s_firm_name: "The Big Legal Law Offices"
+    s_posture:
+      value: "honest"
+      options:
+        - "honest"
+        - "cheap"
+    arrays:
+      metCharacters:
+        - "Karina Svea"
+        - "Sean Gaye"
+        - "Ben Dover"
+      visitedScenes:
+        - "Toby's Office"
+        - "Big Legal Lobby"
+        - "Court Hall"
+        - "Court Room"
 ---
 
-# Trial Cross-Examination: Witness Testimony
+# Case Overview: :var[s_firm_name]
 
-The trial is currently in session. Current Scene: :var[currentScene]
-Trial Status: :flag[isTrialActive] | Defense: :var[leadAttorney] | Penalties remaining: ::penalty{max=5}
+Current Firm Posture: :var[s_posture] | Times Talked to Bubba: :var[n_times_talked_to_bubba]
+Handoff Status: :flag[f_handoff_done] | Karina Refuses: :flag[f_karina_refuses]
 
-::callout[Court Record Rule 1]{type="info"}
-The defense must identify contradictions between the witness's testimony and the Court Record.
-::
+## 1. Declarative Conditionals
 
-:::dialogue{speaker="The Judge" mood="stern"}
-Mr. Wright, the defense may now begin its cross-examination of the witness.
+:::if{flag="f_handoff_done"}
+**Handoff Complete:** The initial case file handoff has been completed.
 :::
 
-:::dialogue{speaker="Frank Sahwit" mood="nervous"}
-I remember the time clearly! It was 1:00 PM when I saw the victim lying on the floor!
-The table clock in the apartment was chiming the hour!
+:::if{var="s_firm_name" is="The Big Legal Law Offices"}
+The firm name matches **The Big Legal Law Offices**.
 :::
 
-### Court Evidence in Possession
-::evidence{id="BlackoutRecord" name="Electrical Blackout Record"}
-::evidence{id="AutopsyReport" name="Victim Autopsy Report"}
-::evidence{id="AttorneyBadge" name="Attorney's Badge"}
-
----
-
-### Defense Decision
-
-:::if{cond="!flag('hasContradictionDiscovered')"}
-:::dialogue{speaker="Phoenix Wright" mood="thinking"}
-*(Wait... 1:00 PM? But look at the Electrical Blackout Record!
-Power was cut throughout the entire building from 12:00 PM to 6:00 PM!
-How could an electric clock chime when the power was out?!)*
+:::if{var="s_posture" isNot="cheap"}
+Our legal posture is currently **not cheap** (current value: :var[s_posture]).
 :::
 
-:::choice{flag="hasContradictionDiscovered" label="HOLD IT! Present Electrical Blackout Record"}
-Point out that the power was severed at 1:00 PM, making an electric chime impossible!
-:::
-:::
-
-:::if{cond="flag('hasContradictionDiscovered')"}
-:::callout[Breakthrough!]{type="success"}
-**OBJECTION!** The contradiction has been exposed to the court!
+:::if{value="Karina Svea" isIn="metCharacters"}
+:badge[Character Met]{variant="success"} You have already met **Karina Svea**.
 :::
 
-:::dialogue{speaker="Phoenix Wright" mood="confident"}
-**OBJECTION!**
-Look at the Court Record, witness! This official report proves that power was shut off at the time of the murder!
-The clock couldn't possibly have chimed!
+:::if{value="Court Room" isIn="visitedScenes"}
+:badge[Scene Visited]{variant="info"} You have visited the **Court Room**.
 :::
 
-:::dialogue{speaker="Frank Sahwit" mood="shocked"}
-**GYYYYAAAHHH!!**
-Wh-What did you say?! T-That's impossible!
+:::if{var="n_times_talked_to_bubba" isGreaterOrEquals="2"}
+You have spoken with Bubba at least twice (:var[n_times_talked_to_bubba] times).
 :::
 
-:::dialogue{speaker="Miles Edgeworth" mood="tense"}
-Ngh... A power outage?! Mr. Sahwit, explain yourself immediately!
+## 2. Enum and Type Validation (\`isValid\` / \`isNotValid\`)
+
+:::if{var="s_posture" isValid="enum"}
+:badge[Valid Enum]{variant="success"} The enum \`s_posture\` (:var[s_posture]) is one of its declared options (\`honest\`, \`cheap\`).
 :::
 
-:::choice{flag="hasContradictionDiscovered" label="Reset Cross-Examination"}
-Toggle breakthrough flag back to investigate alternative testimony.
+:::if{var="s_posture" isNotValid="enum"}
+:badge[Invalid Enum]{variant="danger"} The enum \`s_posture\` (:var[s_posture]) is NOT in its allowed options list!
 :::
+
+## 3. Styling Directives (\`:color\`, \`:bgColor\`, \`:border\`)
+
+- Inline hex color: :color[This text is styled with hex #38bdf8]{hex="#38bdf8"} and :color[this uses 6-digit hex without hash]{hex="f59e0b"}.
+- Inline CSS color name: :color[Styled with CSS color name coral]{name="coral"}.
+- Inline CSS color expression: :color[Styled with rgb(52, 211, 153)]{css="rgb(52, 211, 153)"}.
+- Inline background color: :bgColor[Highlighted evidence note]{hex="#1e3a8a"}
+- Inline border: :border[Bordered inline tag]{css="1px solid #818cf8"}
+
+:::color{name="aquamarine"}
+This single-paragraph container directive renders as a \`<p>\` element because all of its children are inline phrasing nodes.
+:::
+
+:::border{css="1px dashed #6366f1"}
+### Multi-Block Bordered Container
+
+Because this container has a heading and multiple paragraphs, it automatically renders as a \`<div>\` wrapper instead of a \`<p>\`.
+
+- Config string from \`state.data\`: :var{expr="data.my_custom_object.top_folder.a_string_value"}
+- Nested number from \`state.data\`: :var{expr="data.my_custom_object.top_folder.sub_folder.a_number"}
+:::
+
+:::choice{flag="f_handoff_done" label="Toggle f_handoff_done in Default YAML State"}
+Click to toggle \`f_handoff_done\` directly in the document's default frontmatter state via \`updateState\`.
 :::
 `,
   },
   {
-    id: 'investigation-scene',
-    title: 'Investigation: Studio Crime Scene',
+    id: 'directives-reference',
+    title: 'Reference: Conditionals and Styling Directives',
     updatedAt: Date.now() - 3600000,
     content: `---
-title: "Studio Two Investigation"
-location: "Global Studios"
-investigator: "Phoenix Wright"
-assistant: "Maya Fey"
-phase: "Day 1 - Search"
+title: "Custom Directives Syntax Reference"
+state:
+  data:
+    my_custom_object:
+      top_folder:
+        a_string_value: "hello world"
+  variables:
+    f_handoff_done: true
+    n_times_talked_to_bubba: 2
+    s_firm_name: "The Big Legal Law Offices"
+    s_posture:
+      value: "honest"
+      options:
+        - "honest"
+        - "cheap"
+    arrays:
+      metCharacters:
+        - "Karina Svea"
+        - "Sean Gaye"
+        - "Ben Dover"
+      visitedScenes:
+        - "Toby's Office"
+        - "Big Legal Lobby"
 ---
 
-# Crime Scene: Studio Two Gatehouse
+# Custom Directives Reference Guide
 
-Current Scene: :var[currentScene]
-Logic Confidence: :var[numbers.logicConfidence]%
+Open the **State Inspector** button in the top bar (or press \`Cmd/Ctrl+Shift+S\`) to test live state changes and save them back to the YAML frontmatter.
 
-::callout[Search Objectives]{type="warning"}
-Examine the premises for any suspicious clues or misplaced items before the detective returns.
-::
+## 1. Condition Operators
 
-### Current Discoveries
-- Status of Contradiction: :flag[hasContradictionDiscovered]
-- Penalty Counter: :var[numbers.penaltyCount] / :var[numbers.maxPenalties]
+- \`flag="f_handoff_done"\`: true when variable is truthy.
+- \`is\` / \`isNot\`: strict equality and inequality.
+- \`comesBefore\` / \`isLessThan\`: \`<\` comparison (works on numbers and strings).
+- \`comesAfter\` / \`isGreaterThan\` / \`isGreater\`: \`>\` comparison.
+- \`isLessOrEquals\` / \`isGreaterOrEquals\`: \`<=\` and \`>=\`.
+- \`isIn\` / \`isNotIn\`: checks membership in \`state.arrays[arrayName]\`.
+- \`isValid\` / \`isNotValid\` / \`isInValid\`: validates \`enum\` (default), \`boolean\`, \`number\`, or \`string\`.
 
-:::if{cond="hasItem('FloorPlan')"}
-::evidence{id="FloorPlan" name="Global Studios Detailed Map"}
+### Sorting / Lexicographical Examples
 
-:::dialogue{speaker="Phoenix Wright" mood="analytical"}
-According to the floor plan, the only path to Studio Two leads right through this gatehouse.
-If anyone went in, they would have had to pass the security guard!
-:::
+:::if{var="s_posture" comesAfter="apple"}
+The string ":var[s_posture]" comes alphabetically after "apple".
 :::
 
-:::if{cond="!hasItem('FloorPlan')"}
-:::callout[Missing Map]{type="danger"}
-You have not acquired the Floor Plan yet. Inspect the security office desk.
-:::
+:::if{var="s_posture" comesBefore="zebra"}
+The string ":var[s_posture]" comes alphabetically before "zebra".
 :::
 
-### Character Encounters
-:::if{cond="hasMet('Miles Edgeworth')"}
-:badge[Met Edgeworth]{variant="purple"} Edgeworth was spotted earlier near the prosecutor's office.
-:::
+## 2. Styling Directives
 
-:::if{cond="hasMet('Mia Fey')"}
-:badge[Mia's Guidance]{variant="success"} Mia's advice continues to echo in your thoughts.
-:::
-`,
-  },
-  {
-    id: 'directives-cheat-sheet',
-    title: 'MDX Directives & Expressions Reference',
-    updatedAt: Date.now() - 7200000,
-    content: `---
-title: "MDX Directives Syntax Cheat Sheet"
-category: "Documentation"
-engineVersion: "1.0.0-poc"
----
+- \`:color[text]{hex="#123456"}\`
+- \`:::color{name="gold"}\`
+- \`:bgColor[badge]{hex="065f46"}\`
+- \`:::border{css="2px solid #38bdf8"}\`
 
-# MDX Directives Reference Guide
-
-This playground demonstrates how MDX and custom \`remark-directive\` syntax enable dynamic visual novel and adventure game documentation.
-
-## 1. Text Directives (Inline)
-
-- **Inline Conditional Text**: \`The verdict is:if[ not]{cond="!flag('guiltyVerdictPending')"} guilty.\` -> The verdict is:if[ not]{cond="!flag('guiltyVerdictPending')"} guilty.
-- **Variable lookup**: \`:var[leadAttorney]\` -> :var[leadAttorney]
-- **Expression calculation**: \`:var{expr="numbers.turnCount * 2"}\` -> :var{expr="numbers.turnCount * 2"}
-- **Boolean Flag**: \`:flag[isTrialActive]\` -> :flag[isTrialActive]
-- **Badges**: \`:badge[Guilty]{variant="danger"}\` -> :badge[Guilty]{variant="danger"} \`:badge[Cleared]{variant="success"}\` -> :badge[Cleared]{variant="success"}
-
-## 2. Leaf Directives (Standalone Elements)
-
-- **Evidence Card**: \`::evidence{id="AttorneyBadge" name="Attorney's Badge"}\`
-::evidence{id="AttorneyBadge" name="Attorney's Badge"}
-
-- **Penalty Meter**: \`::penalty{max=5}\`
-::penalty{max=5}
-
-- **Alert Callout**: \`::callout[Notice]{type="info"}\`
-::callout[Court Record Notice]{type="info"}
-All evidence submitted must be verified by the forensics division.
-::
-
-## 3. Container Directives (Wrapped Blocks)
-
-### Conditional Display (\`:::if\`)
-\`\`\`markdown
-:::if{cond="flag('isTrialActive') && num('penaltyCount') > 0"}
-This text only displays when trial is active and penalties remain!
-:::
-\`\`\`
-
-:::if{cond="flag('isTrialActive') && num('penaltyCount') > 0"}
-**Active Condition Met:** The trial is active and penalties remain (:var[penaltyCount]).
-:::
-
-### Dialogue Boxes (\`:::dialogue\`)
-\`\`\`markdown
-:::dialogue{speaker="Phoenix Wright" mood="confident"}
-Take that! The evidence clearly demonstrates the truth!
-:::
-\`\`\`
-
-:::dialogue{speaker="Phoenix Wright" mood="confident"}
-Take that! The evidence clearly demonstrates the truth!
-:::
-
-### Interactive In-Doc Choices (\`:::choice\`)
-\`\`\`markdown
-:::choice{flag="hasContradictionDiscovered" label="Click to Toggle Contradiction"}
-Clicking this modifies the GameState flag directly!
-:::
-\`\`\`
-
-:::choice{flag="hasContradictionDiscovered" label="Toggle hasContradictionDiscovered"}
-Click to toggle the state of the contradiction flag live in the document.
+:::bgColor{hex="#1e293b"}
+Single-paragraph container inside \`bgColor\` becomes a styled \`<p>\` tag.
 :::
 `,
   },
 ];
-

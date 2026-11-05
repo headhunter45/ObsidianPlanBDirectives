@@ -1,0 +1,9 @@
+{
+  "id": "custom-directives",
+  "name": "Custom Directives",
+  "version": "0.1.0",
+  "minAppVersion": "1.5.0",
+  "description": "Stateful markdown directives, conditionals, styling blocks, and live YAML frontmatter state inspector.",
+  "author": "Plan B Team",
+  "isDesktopOnly": false
+}

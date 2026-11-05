@@ -1,0 +1,19 @@
+/* Scoped styles for custom-directives */
+.custom-directives-inspector-container {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background-color: var(--background-secondary, #0f172a);
+  color: var(--text-normal, #f1f5f9);
+}
+
+.custom-directives-inspector-container > aside {
+  width: 100% !important;
+  height: 100% !important;
+  border-left: none !important;
+}
+
+.custom-directives-rendered-block {
+  margin: 0.25rem 0;
+}

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Eye, Tag, AlertTriangle, Layers, Copy, Check, Clock } from 'lucide-react';
-import { CompiledMarkdownResult } from '../engine/markdownCompiler';
+import { CompiledMarkdownResult } from '../core/markdownCompiler';
 import { ErrorBoundary } from './ErrorBoundary';
 
 interface DocPreviewProps {
