@@ -27,6 +27,16 @@ export interface CompiledMarkdownResult {
 export interface ContainerDirectiveRange {
   startLine: number;
   endLine: number;
+  colons: number;
+  name: string;
+  rawAttributes: string;
+}
+
+export interface ContainerAnalysisResult {
+  matchedContainers: ContainerDirectiveRange[];
+  topLevelContainers: ContainerDirectiveRange[];
+  unclosedOpenLines: Set<number>;
+  orphanCloseLines: Set<number>;
 }
 
 const processor = unified()
@@ -108,22 +118,150 @@ export function normalizeDirectiveAttributeBlock(attrContent: string): string {
 }
 
 /**
- * Normalizes directive syntax across a markdown string (outside fenced code blocks):
- * 1. Normalizes comma-separated attributes and unquoted values inside `{...}`.
- * 2. Automatically adjusts colon counts on nested `:::` container directives so
- *    outer containers always have more colons than inner containers, as required by `remark-directive`.
+ * Analyzes container directives (`:::` / `::::`) across a Markdown string using
+ * explicit colon-count matching:
+ * - An inner container must have strictly fewer colons than its enclosing container
+ *   (e.g. `:::` inside `::::`).
+ * - An opening fence followed by another opening fence with `>=` colons before a matching
+ *   closing fence is unclosed and ignored.
+ * - An opening fence that reaches a closing fence of `>` colons or EOF without a matching
+ *   closing fence of the exact colon count is unclosed and ignored.
  */
-export function normalizeDirectiveSyntax(source: string): string {
-  const lines = source.split(/\r?\n/);
+export function analyzeContainerDirectives(fullText: string): ContainerAnalysisResult {
+  const lines = fullText.split(/\r?\n/);
+  const matchedContainers: ContainerDirectiveRange[] = [];
+  const unclosedOpenLines = new Set<number>();
+  const orphanCloseLines = new Set<number>();
+
   let inYamlFrontmatter = false;
   let inCodeFence = false;
 
   const openStack: Array<{
     lineIndex: number;
-    indent: string;
-    rest: string;
-    requiredColons: number;
+    colons: number;
+    name: string;
+    rawAttributes: string;
   }> = [];
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+
+    if (i === 0 && /^---\s*$/.test(line)) {
+      inYamlFrontmatter = true;
+      continue;
+    }
+    if (inYamlFrontmatter) {
+      if (/^(?:---|\.\.\.)\s*$/.test(line)) {
+        inYamlFrontmatter = false;
+      }
+      continue;
+    }
+
+    if (/^\s*(?:```|~~~)/.test(line)) {
+      inCodeFence = !inCodeFence;
+      continue;
+    }
+    if (inCodeFence) {
+      continue;
+    }
+
+    const openMatch = line.match(/^\s*(:{3,})([a-zA-Z0-9_-]+)(.*)$/);
+    if (openMatch) {
+      const colons = openMatch[1].length;
+      const name = openMatch[2];
+      const rawAttributes = openMatch[3] || '';
+
+      // Any open container on the stack with `<= colons` cannot contain this new directive
+      // and is therefore unclosed.
+      while (openStack.length > 0 && openStack[openStack.length - 1].colons <= colons) {
+        const unclosed = openStack.pop()!;
+        unclosedOpenLines.add(unclosed.lineIndex);
+      }
+
+      openStack.push({
+        lineIndex: i,
+        colons,
+        name,
+        rawAttributes,
+      });
+      continue;
+    }
+
+    const closeMatch = line.match(/^\s*(:{3,})\s*$/);
+    if (closeMatch) {
+      const closeColons = closeMatch[1].length;
+
+      // Check if there is a matching open fence with `colons === closeColons` on the stack
+      let matchIdx = -1;
+      for (let s = openStack.length - 1; s >= 0; s--) {
+        if (openStack[s].colons === closeColons) {
+          matchIdx = s;
+          break;
+        }
+        if (openStack[s].colons > closeColons) {
+          // Cannot cross an outer container with more colons
+          break;
+        }
+      }
+
+      if (matchIdx === -1) {
+        orphanCloseLines.add(i);
+        continue;
+      }
+
+      // Any inner open containers above `matchIdx` were never closed before this outer close
+      while (openStack.length - 1 > matchIdx) {
+        const unclosedInner = openStack.pop()!;
+        unclosedOpenLines.add(unclosedInner.lineIndex);
+      }
+
+      const matchedOpen = openStack.pop()!;
+      matchedContainers.push({
+        startLine: matchedOpen.lineIndex,
+        endLine: i,
+        colons: matchedOpen.colons,
+        name: matchedOpen.name,
+        rawAttributes: matchedOpen.rawAttributes,
+      });
+    }
+  }
+
+  // Any remaining open containers at EOF are unclosed
+  while (openStack.length > 0) {
+    const unclosed = openStack.pop()!;
+    unclosedOpenLines.add(unclosed.lineIndex);
+  }
+
+  matchedContainers.sort((a, b) => a.startLine - b.startLine);
+
+  // Filter top-level matched containers (those not enclosed inside another matched container)
+  const topLevelContainers: ContainerDirectiveRange[] = [];
+  for (const container of matchedContainers) {
+    const lastTop = topLevelContainers[topLevelContainers.length - 1];
+    if (!lastTop || container.startLine > lastTop.endLine) {
+      topLevelContainers.push(container);
+    }
+  }
+
+  return {
+    matchedContainers,
+    topLevelContainers,
+    unclosedOpenLines,
+    orphanCloseLines,
+  };
+}
+
+/**
+ * Normalizes directive syntax across a markdown string (outside fenced code blocks):
+ * 1. Normalizes comma-separated attributes and unquoted values inside `{...}`.
+ * 2. Escapes unclosed opening `:::` fences and orphan closing `:::` fences so
+ *    `remark-directive` leaves them as literal text rather than consuming subsequent blocks.
+ */
+export function normalizeDirectiveSyntax(source: string): string {
+  const analysis = analyzeContainerDirectives(source);
+  const lines = source.split(/\r?\n/);
+  let inYamlFrontmatter = false;
+  let inCodeFence = false;
 
   for (let i = 0; i < lines.length; i++) {
     let line = lines[i];
@@ -147,7 +285,12 @@ export function normalizeDirectiveSyntax(source: string): string {
       continue;
     }
 
-    // 1. Normalize `{...}` attribute blocks on this line
+    if (analysis.unclosedOpenLines.has(i) || analysis.orphanCloseLines.has(i)) {
+      lines[i] = line.replace(/^(\s*):/, '$1\\:');
+      continue;
+    }
+
+    // Normalize `{...}` attribute blocks on this line
     line = line.replace(
       /(:+[a-zA-Z0-9_-]+(?:\[[^\]]*\])?)\{([^}]*)\}/g,
       (_full, prefix: string, attrsInner: string) => {
@@ -155,31 +298,6 @@ export function normalizeDirectiveSyntax(source: string): string {
       }
     );
     lines[i] = line;
-
-    // 2. Track container directive opening and closing fences for nesting
-    const openMatch = line.match(/^(\s*)(:{3,})([a-zA-Z0-9_-]+.*)$/);
-    if (openMatch) {
-      openStack.push({
-        lineIndex: i,
-        indent: openMatch[1],
-        rest: openMatch[3],
-        requiredColons: openMatch[2].length,
-      });
-      continue;
-    }
-
-    const closeMatch = line.match(/^(\s*)(:{3,})(\s*)$/);
-    if (closeMatch && openStack.length > 0) {
-      const top = openStack.pop()!;
-      const colons = ':'.repeat(top.requiredColons);
-      lines[top.lineIndex] = `${top.indent}${colons}${top.rest}`;
-      lines[i] = `${closeMatch[1]}${colons}${closeMatch[3]}`;
-
-      if (openStack.length > 0) {
-        const parent = openStack[openStack.length - 1];
-        parent.requiredColons = Math.max(parent.requiredColons, top.requiredColons + 1);
-      }
-    }
   }
 
   return lines.join('\n');
@@ -187,61 +305,12 @@ export function normalizeDirectiveSyntax(source: string): string {
 
 /**
  * Scans a full Markdown document and returns 0-based [startLine, endLine] ranges
- * for all top-level multi-line `:::` container directives.
+ * for all top-level matched multi-line `:::` container directives.
  * Used by the Obsidian Reading View post-processor so container directives
  * that span across blank lines, headings, or multiple paragraphs are compiled as a single unit.
  */
 export function findTopLevelContainerRanges(fullText: string): ContainerDirectiveRange[] {
-  const lines = fullText.split(/\r?\n/);
-  const ranges: ContainerDirectiveRange[] = [];
-
-  let inYamlFrontmatter = false;
-  let inCodeFence = false;
-  let depth = 0;
-  let currentStart = -1;
-
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-
-    if (i === 0 && /^---\s*$/.test(line)) {
-      inYamlFrontmatter = true;
-      continue;
-    }
-    if (inYamlFrontmatter) {
-      if (/^(?:---|\\.\\.\\.)\s*$/.test(line)) {
-        inYamlFrontmatter = false;
-      }
-      continue;
-    }
-
-    if (/^\s*(?:```|~~~)/.test(line)) {
-      inCodeFence = !inCodeFence;
-      continue;
-    }
-    if (inCodeFence) {
-      continue;
-    }
-
-    const openMatch = line.match(/^\s*(:{3,})([a-zA-Z0-9_-]+)/);
-    if (openMatch) {
-      if (depth === 0) {
-        currentStart = i;
-      }
-      depth++;
-      continue;
-    }
-
-    const closeMatch = line.match(/^\s*(:{3,})\s*$/);
-    if (closeMatch && depth > 0) {
-      depth--;
-      if (depth === 0 && currentStart >= 0) {
-        ranges.push({ startLine: currentStart, endLine: i });
-        currentStart = -1;
-      }
-    }
-  }
-
-  return ranges;
+  return analyzeContainerDirectives(fullText).topLevelContainers;
 }
 
 /**
