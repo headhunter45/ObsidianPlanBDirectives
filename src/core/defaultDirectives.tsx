@@ -7,6 +7,8 @@ import {
   renderColorDirective,
   renderBgColorDirective,
   renderBorderDirective,
+  renderCommentDirective,
+  renderTodoDirective,
 } from './stylingDirectives';
 
 export function createDefaultDirectives(): DirectiveRegistry {
@@ -48,6 +50,8 @@ export function createDefaultDirectives(): DirectiveRegistry {
     color: renderColorDirective,
     bgColor: renderBgColorDirective,
     border: renderBorderDirective,
+    comment: renderCommentDirective,
+    todo: renderTodoDirective,
 
     var: (ctx: DirectiveContext) => {
       const target = ctx.label || ctx.attrs.name || ctx.attrs.var || ctx.attrs.id;

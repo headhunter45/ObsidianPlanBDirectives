@@ -14,6 +14,7 @@ import {
   compileInlineDirectiveSlice,
   evaluateCondition,
   parseContainerFenceLine,
+  resolveAnnotationAttrs,
   resolveStyleParam,
   DocumentState,
   StateUpdaterFn,
@@ -458,6 +459,64 @@ class EndOfLineBadgeWidget extends WidgetType {
   }
 }
 
+class TodoPrefixWidget extends WidgetType {
+  constructor(private readonly targetPos: number) {
+    super();
+  }
+
+  eq(other: TodoPrefixWidget): boolean {
+    return this.targetPos === other.targetPos;
+  }
+
+  toDOM(view: EditorView): HTMLElement {
+    const badge = document.createElement('span');
+    badge.className = 'cd-todo-badge';
+    badge.textContent = 'TODO';
+    badge.title = 'Click to edit :todo directive';
+    badge.style.cursor = 'pointer';
+    badge.addEventListener('mousedown', (evt) => {
+      evt.preventDefault();
+      evt.stopPropagation();
+      view.dispatch({ selection: { anchor: this.targetPos } });
+      view.focus();
+    });
+    return badge;
+  }
+}
+
+class AnnotationMessageChipWidget extends WidgetType {
+  constructor(
+    private readonly message: string,
+    private readonly isTodo: boolean,
+    private readonly targetPos: number
+  ) {
+    super();
+  }
+
+  eq(other: AnnotationMessageChipWidget): boolean {
+    return (
+      this.message === other.message &&
+      this.isTodo === other.isTodo &&
+      this.targetPos === other.targetPos
+    );
+  }
+
+  toDOM(view: EditorView): HTMLElement {
+    const chip = document.createElement('span');
+    chip.className = this.isTodo ? 'cd-comment-chip cd-todo-chip' : 'cd-comment-chip';
+    chip.textContent = this.message;
+    chip.title = this.message;
+    chip.style.cursor = 'pointer';
+    chip.addEventListener('mousedown', (evt) => {
+      evt.preventDefault();
+      evt.stopPropagation();
+      view.dispatch({ selection: { anchor: this.targetPos } });
+      view.focus();
+    });
+    return chip;
+  }
+}
+
 class InlineDirectiveWidget extends WidgetType {
   constructor(
     private readonly rawSlice: string,
@@ -677,6 +736,19 @@ export function createLivePreviewExtension(plugin: CustomDirectivesPlugin) {
               lineStyle = `border-left: ${borderVal}; padding-left: 10px;`;
             } else {
               statusLabel = 'Invalid border';
+              statusKind = 'warn';
+            }
+          } else if (c.name === 'comment' || c.name === 'todo') {
+            const { color, bgColor, message } = resolveAnnotationAttrs(attrs);
+            colorSwatch = bgColor || color || null;
+            const styleParts: string[] = [];
+            if (color) styleParts.push(`color: ${color};`);
+            if (bgColor) styleParts.push(`background-color: ${bgColor};`);
+            if (styleParts.length > 0) {
+              lineStyle = styleParts.join(' ');
+            }
+            if (message) {
+              statusLabel = message;
               statusKind = 'warn';
             }
           } else if (!(c.name in plugin.directiveRegistry)) {
@@ -1125,7 +1197,96 @@ export function createLivePreviewExtension(plugin: CustomDirectivesPlugin) {
             continue;
           }
 
-          // 3. Value/widget directives (`:var[...]`, `:flag[...]`, `:badge[...]`, `::choice[...]`, etc.)
+          // 3. Inline annotation directives (`:comment[...]{...}`, `:todo[...]{...}`)
+          // Keep inner text as native selectable CodeMirror text with `.cd-comment-span` / `.cd-todo-span`
+          // and append the inline message chip widget right after the span when `message` is provided.
+          if (
+            (item.dirName === 'comment' || item.dirName === 'todo') &&
+            item.hasBracket &&
+            item.bracketOpen >= 0 &&
+            item.bracketClose > item.bracketOpen
+          ) {
+            const parsed = parseContainerFenceLine(item.dirName, item.rawAttrs);
+            if (!parsed.validSyntax) {
+              if (!isCursorOverlapping) {
+                ranges.push(
+                  Decoration.mark({
+                    class: 'cd-lp-invalid-syntax',
+                    attributes: { title: 'Invalid directive attributes' },
+                  }).range(absFrom, absTo)
+                );
+              }
+              continue;
+            }
+
+            const { color, bgColor, message } = resolveAnnotationAttrs(parsed.attributes);
+            const isTodo = item.dirName === 'todo';
+            const styleParts: string[] = [];
+            if (color) styleParts.push(`color: ${color};`);
+            if (bgColor) styleParts.push(`background-color: ${bgColor};`);
+            const styleStr = styleParts.join(' ');
+
+            const prefixFrom = absFrom;
+            const prefixTo = lineFrom + item.bracketOpen + 1;
+            const innerFrom = prefixTo;
+            const innerTo = lineFrom + item.bracketClose - 1;
+            const suffixFrom = innerTo;
+            const suffixTo = absTo;
+
+            const isTouchingSyntax =
+              isSelectionOverlapping(view, prefixFrom, prefixTo) ||
+              isSelectionOverlapping(view, suffixFrom, suffixTo);
+
+            if (!isTouchingSyntax) {
+              if (isTodo) {
+                ranges.push(
+                  Decoration.replace({
+                    widget: new TodoPrefixWidget(prefixFrom),
+                  }).range(prefixFrom, prefixTo)
+                );
+              } else {
+                ranges.push(Decoration.replace({}).range(prefixFrom, prefixTo));
+              }
+
+              if (message) {
+                ranges.push(
+                  Decoration.replace({
+                    widget: new AnnotationMessageChipWidget(message, isTodo, suffixFrom),
+                  }).range(suffixFrom, suffixTo)
+                );
+              } else {
+                ranges.push(Decoration.replace({}).range(suffixFrom, suffixTo));
+              }
+            }
+
+            if (innerTo > innerFrom) {
+              const markAttrs: Record<string, string> = {};
+              if (styleStr) markAttrs.style = styleStr;
+              if (message) markAttrs.title = message;
+
+              ranges.push(
+                Decoration.mark({
+                  class: isTodo ? 'cd-todo-span' : 'cd-comment-span',
+                  attributes: Object.keys(markAttrs).length > 0 ? markAttrs : undefined,
+                }).range(innerFrom, innerTo)
+              );
+
+              this.decorateInlineDirectivesOnLine(
+                view,
+                lineFrom,
+                lineText,
+                liveState,
+                stateSignature,
+                handleUpdateState,
+                ranges,
+                item.bracketOpen + 1,
+                item.bracketClose - 1
+              );
+            }
+            continue;
+          }
+
+          // 4. Value/widget directives (`:var[...]`, `:flag[...]`, `:badge[...]`, `::choice[...]`, etc.)
           if (isCursorOverlapping) {
             continue;
           }

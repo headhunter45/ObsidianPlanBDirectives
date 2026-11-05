@@ -772,4 +772,63 @@
   border: 1px solid rgba(255, 255, 255, 0.35);
 }
 
+/* ==========================================================================
+   Annotation Directives (:comment and :todo)
+   ========================================================================== */
+
+.cd-comment-span {
+  background-color: rgba(245, 158, 11, 0.18);
+  border-bottom: 1.5px dashed rgba(245, 158, 11, 0.75);
+  border-radius: 3px;
+  padding: 1px 4px;
+}
+
+.cd-comment-chip {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 5px;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-family: var(--font-monospace, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 0.78em;
+  font-weight: 500;
+  font-style: normal;
+  line-height: 1.35;
+  background-color: rgba(120, 53, 15, 0.45);
+  color: #fde68a;
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  vertical-align: baseline;
+}
+
+.cd-todo-span {
+  background-color: rgba(244, 63, 94, 0.16);
+  border-bottom: 1.5px dashed rgba(244, 63, 94, 0.75);
+  border-radius: 3px;
+  padding: 1px 4px;
+}
+
+.cd-todo-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 5px;
+  padding: 0 5px;
+  border-radius: 3px;
+  font-family: var(--font-monospace, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 0.72em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background-color: rgba(244, 63, 94, 0.28);
+  color: #fda4af;
+  border: 1px solid rgba(244, 63, 94, 0.55);
+  vertical-align: baseline;
+}
+
+.cd-todo-chip {
+  background-color: rgba(136, 19, 55, 0.45);
+  color: #fecdd3;
+  border-color: rgba(244, 63, 94, 0.45);
+}
+
+
 

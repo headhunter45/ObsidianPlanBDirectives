@@ -127,6 +127,33 @@ export function resolveStyledTag(ctx: DirectiveContext): {
   return { tag: 'div', unwrapSingleParagraph: false };
 }
 
+/**
+ * Resolves tag with `span > p > div` preference for annotation directives (`:comment`, `:todo`).
+ */
+export function resolveSpanPreferredTag(ctx: DirectiveContext): {
+  tag: 'span' | 'p' | 'div';
+  unwrapSingleParagraph: boolean;
+} {
+  if (ctx.kind === 'text' || ctx.kind === 'leaf') {
+    return { tag: 'span', unwrapSingleParagraph: false };
+  }
+
+  const rawChildren = ctx.rawChildren ?? ctx.node?.children ?? [];
+  if (rawChildren.length === 0 || areAllNodesPhrasing(rawChildren)) {
+    return { tag: 'span', unwrapSingleParagraph: false };
+  }
+
+  if (
+    rawChildren.length === 1 &&
+    rawChildren[0]?.type === 'paragraph' &&
+    areAllNodesPhrasing(rawChildren[0].children)
+  ) {
+    return { tag: 'p', unwrapSingleParagraph: true };
+  }
+
+  return { tag: 'div', unwrapSingleParagraph: false };
+}
+
 export function extractRenderableChildren(
   ctx: DirectiveContext,
   unwrapSingleParagraph: boolean
@@ -206,3 +233,85 @@ export function renderBorderDirective(ctx: DirectiveContext): React.ReactNode {
   );
 }
 
+function sanitizeOptionalColor(raw: string | undefined): string | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  const trimmed = String(raw).trim();
+  if (!trimmed) return undefined;
+  if (trimmed.startsWith('#')) {
+    return validateHexColor(trimmed) ?? undefined;
+  }
+  const escaped = escapeCssValue(trimmed);
+  return escaped || undefined;
+}
+
+export function resolveAnnotationAttrs(attrs: Record<string, string> | undefined): {
+  color?: string;
+  bgColor?: string;
+  message?: string;
+} {
+  if (!attrs) return {};
+  const color = sanitizeOptionalColor(attrs.color);
+  const bgColor = sanitizeOptionalColor(
+    attrs.bgColor ?? attrs.bgcolor ?? attrs['background-color']
+  );
+  const rawMsg = attrs.message ?? attrs.comment ?? attrs.note;
+  const message =
+    rawMsg !== undefined && String(rawMsg).trim() !== ''
+      ? String(rawMsg).trim()
+      : undefined;
+
+  return { color, bgColor, message };
+}
+
+export function renderCommentDirective(ctx: DirectiveContext): React.ReactNode {
+  const { color, bgColor, message } = resolveAnnotationAttrs(ctx.attrs);
+  const { tag: Tag, unwrapSingleParagraph } = resolveSpanPreferredTag(ctx);
+  const content = extractRenderableChildren(ctx, unwrapSingleParagraph);
+
+  const style: React.CSSProperties = {};
+  if (color) style.color = color;
+  if (bgColor) style.backgroundColor = bgColor;
+
+  return (
+    <Tag
+      dir={Tag === 'p' ? 'auto' : undefined}
+      className="cd-comment-span"
+      style={Object.keys(style).length > 0 ? style : undefined}
+      title={message}
+    >
+      {content}
+      {message && (
+        <span className="cd-comment-chip" title={message}>
+          {message}
+        </span>
+      )}
+    </Tag>
+  );
+}
+
+export function renderTodoDirective(ctx: DirectiveContext): React.ReactNode {
+  const { color, bgColor, message } = resolveAnnotationAttrs(ctx.attrs);
+  const { tag: Tag, unwrapSingleParagraph } = resolveSpanPreferredTag(ctx);
+  const content = extractRenderableChildren(ctx, unwrapSingleParagraph);
+
+  const style: React.CSSProperties = {};
+  if (color) style.color = color;
+  if (bgColor) style.backgroundColor = bgColor;
+
+  return (
+    <Tag
+      dir={Tag === 'p' ? 'auto' : undefined}
+      className="cd-todo-span"
+      style={Object.keys(style).length > 0 ? style : undefined}
+      title={message}
+    >
+      <span className="cd-todo-badge">TODO</span>
+      {content}
+      {message && (
+        <span className="cd-comment-chip cd-todo-chip" title={message}>
+          {message}
+        </span>
+      )}
+    </Tag>
+  );
+}
