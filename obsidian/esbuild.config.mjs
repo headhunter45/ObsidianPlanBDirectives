@@ -21,14 +21,17 @@ await esbuild.build({
   outfile: path.join(distDir, 'main.js'),
 });
 
+// Combine shared normal CSS (src/core/directives.css) into obsidian/styles.css and obsidian/dist/styles.css
+const sharedCss = fs.readFileSync(
+  path.join(__dirname, '..', 'src', 'core', 'directives.css'),
+  'utf8'
+);
+fs.writeFileSync(path.join(__dirname, 'styles.css'), sharedCss, 'utf8');
+fs.writeFileSync(path.join(distDir, 'styles.css'), sharedCss, 'utf8');
+
 fs.copyFileSync(
   path.join(__dirname, 'manifest.json'),
   path.join(distDir, 'manifest.json')
 );
-fs.copyFileSync(
-  path.join(__dirname, 'styles.css'),
-  path.join(distDir, 'styles.css')
-);
 
 console.log('Obsidian plugin build complete: obsidian/dist/{main.js, manifest.json, styles.css}');
-

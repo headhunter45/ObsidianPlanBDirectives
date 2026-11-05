@@ -110,9 +110,12 @@ export function extractStateFromFrontmatter(
     }
 
     if (isEnumVariable(val)) {
+      const opts = Array.isArray(val.options) ? [...val.options] : [];
+      const safeVal =
+        val.value !== null && val.value !== undefined ? val.value : (opts[0] ?? '');
       variables[key] = {
-        value: val.value,
-        options: Array.isArray(val.options) ? [...val.options] : [],
+        value: safeVal,
+        options: opts,
       };
     } else if (typeof val === 'boolean' || typeof val === 'number' || typeof val === 'string') {
       variables[key] = val;

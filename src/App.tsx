@@ -28,9 +28,9 @@ import { DocPreview } from './components/DocPreview';
 import { StateInspectorDock } from './components/StateInspectorDock';
 import { DirectivesPanel } from './components/DirectivesPanel';
 
-const STORAGE_KEY_DOCS = 'mdx_preview_documents_v2';
-const STORAGE_KEY_ACTIVE_DOC_ID = 'mdx_preview_active_doc_id_v2';
-const STORAGE_KEY_DIRECTIVES = 'mdx_preview_directives_v2';
+const STORAGE_KEY_DOCS = 'mdx_preview_documents_v3';
+const STORAGE_KEY_ACTIVE_DOC_ID = 'mdx_preview_active_doc_id_v3';
+const STORAGE_KEY_DIRECTIVES = 'mdx_preview_directives_v3';
 
 function parseDocFrontmatterState(markdown: string): DocumentState {
   try {
@@ -80,17 +80,26 @@ export function App() {
   const [liveStateByDoc, setLiveStateByDoc] = useState<Record<string, DocumentState>>(() => ({
     [activeDoc.id]: parseDocFrontmatterState(activeDoc.content),
   }));
+  const lastDefaultJsonByDoc = useRef<Record<string, string>>({
+    [activeDoc.id]: JSON.stringify(defaultState),
+  });
 
-  // Ensure activeDoc has a liveState entry when switching documents
+  // Sync liveState when switching documents or when the document's YAML frontmatter defaultState changes
   useEffect(() => {
+    const currentDefaultJson = JSON.stringify(defaultState);
+    const prevDefaultJson = lastDefaultJsonByDoc.current[activeDoc.id];
+
     setLiveStateByDoc((prev) => {
-      if (prev[activeDoc.id]) return prev;
-      return {
-        ...prev,
-        [activeDoc.id]: parseDocFrontmatterState(activeDoc.content),
-      };
+      if (!prev[activeDoc.id] || prevDefaultJson !== currentDefaultJson) {
+        lastDefaultJsonByDoc.current[activeDoc.id] = currentDefaultJson;
+        return {
+          ...prev,
+          [activeDoc.id]: JSON.parse(currentDefaultJson),
+        };
+      }
+      return prev;
     });
-  }, [activeDoc.id, activeDoc.content]);
+  }, [activeDoc.id, defaultState]);
 
   const liveState: DocumentState = useMemo(() => {
     return liveStateByDoc[activeDoc.id] || defaultState;

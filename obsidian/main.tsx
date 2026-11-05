@@ -17,6 +17,7 @@ import {
   createDefaultDirectives,
   compileDirectivesSource,
   compileMarkdownWithDirectives,
+  findTopLevelContainerRanges,
   logCompilerNotice,
 } from '../src/core';
 import {
@@ -26,13 +27,23 @@ import {
 } from './settings';
 import { StateInspectorLeaf, VIEW_TYPE_STATE_INSPECTOR } from './StateInspectorLeaf';
 
-const DIRECTIVE_SYNTAX_REGEX = /(?:^|\s):{1,3}[a-zA-Z0-9_-]+/;
+const DIRECTIVE_SYNTAX_REGEX = /(?:^|[^a-zA-Z0-9/]):{1,}[a-zA-Z][a-zA-Z0-9_-]*/;
+
+interface MountedDirectiveSection {
+  root: Root;
+  el: HTMLElement;
+  sourcePath: string;
+  rawBlock: string;
+  frontmatter: Record<string, any>;
+}
 
 export default class CustomDirectivesPlugin extends Plugin {
   settings: CustomDirectivesPluginSettings = DEFAULT_SETTINGS;
   directiveRegistry: DirectiveRegistry = createDefaultDirectives();
   private liveStateByPath: Map<string, DocumentState> = new Map();
-  private mountedSectionRoots: Set<Root> = new Set();
+  private currentLiveState: DocumentState | null = null;
+  private lastMarkdownFile: TFile | null = null;
+  private mountedSections: Set<MountedDirectiveSection> = new Set();
 
   async onload(): Promise<void> {
     await this.loadSettings();
@@ -59,8 +70,31 @@ export default class CustomDirectivesPlugin extends Plugin {
     this.addSettingTab(new CustomDirectivesSettingTab(this.app, this));
 
     this.registerEvent(
-      this.app.workspace.on('file-open', () => {
+      this.app.workspace.on('file-open', (file: TFile | null) => {
+        if (file) {
+          this.lastMarkdownFile = file;
+        }
         this.refreshInspectorLeaves();
+      })
+    );
+
+    this.registerEvent(
+      this.app.workspace.on('active-leaf-change', (leaf: WorkspaceLeaf | null) => {
+        const viewFile = (leaf?.view as any)?.file;
+        if (viewFile instanceof TFile) {
+          this.lastMarkdownFile = viewFile;
+          this.refreshInspectorLeaves();
+        }
+      })
+    );
+
+    this.registerEvent(
+      this.app.metadataCache.on('changed', (file: TFile) => {
+        if (file) {
+          this.lastMarkdownFile = file;
+        }
+        this.refreshInspectorLeaves();
+        this.rerenderAllMountedSections();
       })
     );
 
@@ -73,60 +107,176 @@ export default class CustomDirectivesPlugin extends Plugin {
         ) {
           void this.reloadCustomDirectives();
         }
-        this.refreshInspectorLeaves();
       })
     );
 
     this.registerMarkdownPostProcessor(
       (el: HTMLElement, ctx: MarkdownPostProcessorContext) => {
-        const sectionInfo = ctx.getSectionInfo(el);
-        const rawBlock = sectionInfo
-          ? sectionInfo.text
-              .split(/\r?\n/)
-              .slice(sectionInfo.lineStart, sectionInfo.lineEnd + 1)
-              .join('\n')
-          : el.innerText || '';
+        if (ctx.sourcePath) {
+          const abstractFile = this.app.vault.getAbstractFileByPath(ctx.sourcePath);
+          if (abstractFile instanceof TFile) {
+            this.lastMarkdownFile = abstractFile;
+          }
+        }
+
+        const sectionInfo =
+          ctx.getSectionInfo(el) ||
+          (el.firstElementChild ? ctx.getSectionInfo(el.firstElementChild as HTMLElement) : null);
+
+        let rawBlock = '';
+
+        if (sectionInfo) {
+          const allLines = sectionInfo.text.split(/\r?\n/);
+          const containerRanges = findTopLevelContainerRanges(sectionInfo.text);
+
+          // Check if this element falls inside a multi-line `:::` container directive
+          for (const range of containerRanges) {
+            // If this block is a subsequent paragraph/heading/closing fence inside an already-started container, hide it
+            if (sectionInfo.lineStart > range.startLine && sectionInfo.lineStart <= range.endLine) {
+              el.style.display = 'none';
+              el.innerHTML = '';
+              return;
+            }
+          }
+
+          let sliceStart = sectionInfo.lineStart;
+          let sliceEnd = sectionInfo.lineEnd;
+
+          // Expand sliceEnd if any top-level container starts within [sliceStart, sliceEnd]
+          let expanded = true;
+          while (expanded) {
+            expanded = false;
+            for (const range of containerRanges) {
+              if (
+                range.startLine >= sliceStart &&
+                range.startLine <= sliceEnd &&
+                range.endLine > sliceEnd
+              ) {
+                sliceEnd = range.endLine;
+                expanded = true;
+              }
+            }
+          }
+
+          rawBlock = allLines.slice(sliceStart, sliceEnd + 1).join('\n');
+        } else {
+          rawBlock = el.textContent || el.innerText || '';
+        }
 
         if (!DIRECTIVE_SYNTAX_REGEX.test(rawBlock)) {
           return;
         }
 
-        const defaultState = extractStateFromFrontmatter(
-          ctx.frontmatter || {},
-          this.settings.frontmatterRootKey
-        );
-        const liveState = this.liveStateByPath.get(ctx.sourcePath) || defaultState;
-
-        const handleUpdateState = (updater: StateUpdaterFn) => {
-          const nextDefault = updater(defaultState, liveState);
-          void this.persistStateToPath(ctx.sourcePath, nextDefault);
+        el.innerHTML = '';
+        const root = createRoot(el);
+        const section: MountedDirectiveSection = {
+          root,
+          el,
+          sourcePath: ctx.sourcePath || '',
+          rawBlock,
+          frontmatter: ctx.frontmatter || {},
         };
 
-        const compiled = compileMarkdownWithDirectives(
-          rawBlock,
-          liveState,
-          this.directiveRegistry,
-          handleUpdateState,
-          this.settings.frontmatterRootKey
-        );
-
-        el.innerHTML = '';
-        const mountNode = document.createElement('div');
-        mountNode.className = 'custom-directives-rendered-block';
-        el.appendChild(mountNode);
-
-        const root = createRoot(mountNode);
-        this.mountedSectionRoots.add(root);
-        root.render(compiled.element);
+        this.mountedSections.add(section);
+        this.renderDirectiveSection(section);
       }
     );
+
+    // Trigger initial re-render on any already-open Markdown Reading Views
+    setTimeout(() => {
+      this.rerenderAllMarkdownPreviews();
+      this.refreshInspectorLeaves();
+    }, 100);
+  }
+
+  private getTargetMarkdownFile(): TFile | null {
+    const active = this.app.workspace.getActiveFile();
+    if (active) {
+      this.lastMarkdownFile = active;
+      return active;
+    }
+
+    const mdLeaves = this.app.workspace.getLeavesOfType('markdown');
+    for (const leaf of mdLeaves) {
+      const viewFile = (leaf.view as any)?.file;
+      if (viewFile instanceof TFile) {
+        this.lastMarkdownFile = viewFile;
+        return viewFile;
+      }
+    }
+
+    return this.lastMarkdownFile;
+  }
+
+  private renderDirectiveSection(section: MountedDirectiveSection): void {
+    const file = section.sourcePath
+      ? this.app.vault.getAbstractFileByPath(section.sourcePath)
+      : this.getTargetMarkdownFile();
+
+    const defaultState =
+      file instanceof TFile
+        ? this.getActiveFileDefaultState(file)
+        : extractStateFromFrontmatter(
+            section.frontmatter,
+            this.settings.frontmatterRootKey
+          );
+
+    const key = section.sourcePath ? normalizePath(section.sourcePath) : '';
+    const liveState =
+      (key ? this.liveStateByPath.get(key) : undefined) ||
+      this.currentLiveState ||
+      defaultState;
+
+    const handleUpdateState = (updater: StateUpdaterFn) => {
+      const nextDefault = updater(defaultState, liveState);
+      const targetPath =
+        section.sourcePath || this.getTargetMarkdownFile()?.path || '';
+      if (targetPath) {
+        void this.persistStateToPath(targetPath, nextDefault);
+      }
+    };
+
+    const compiled = compileMarkdownWithDirectives(
+      section.rawBlock,
+      liveState,
+      this.directiveRegistry,
+      handleUpdateState,
+      this.settings.frontmatterRootKey
+    );
+
+    section.root.render(compiled.element);
+  }
+
+  private rerenderAllMountedSections(): void {
+    if (this.mountedSections.size === 0) {
+      this.rerenderAllMarkdownPreviews();
+      return;
+    }
+
+    for (const section of Array.from(this.mountedSections)) {
+      this.renderDirectiveSection(section);
+    }
+  }
+
+  private rerenderAllMarkdownPreviews(): void {
+    const mdLeaves = this.app.workspace.getLeavesOfType('markdown');
+    for (const leaf of mdLeaves) {
+      const view = leaf.view as any;
+      if (view?.previewMode && typeof view.previewMode.rerender === 'function') {
+        try {
+          view.previewMode.rerender(true);
+        } catch {}
+      }
+    }
   }
 
   onunload(): void {
-    for (const root of this.mountedSectionRoots) {
-      root.unmount();
+    for (const section of this.mountedSections) {
+      try {
+        section.root.unmount();
+      } catch {}
     }
-    this.mountedSectionRoots.clear();
+    this.mountedSections.clear();
   }
 
   async loadSettings(): Promise<void> {
@@ -147,6 +297,7 @@ export default class CustomDirectivesPlugin extends Plugin {
       const exists = await this.app.vault.adapter.exists(targetPath);
       if (!exists) {
         this.directiveRegistry = createDefaultDirectives();
+        this.rerenderAllMountedSections();
         return;
       }
 
@@ -156,12 +307,14 @@ export default class CustomDirectivesPlugin extends Plugin {
       if (error) {
         logCompilerNotice('Obsidian Custom Directives Error', error);
       }
+      this.rerenderAllMountedSections();
     } catch (err: any) {
       logCompilerNotice(
         'Obsidian Custom Directives Load Warning',
         err?.message || String(err)
       );
       this.directiveRegistry = createDefaultDirectives();
+      this.rerenderAllMountedSections();
     }
   }
 
@@ -175,43 +328,58 @@ export default class CustomDirectivesPlugin extends Plugin {
   }
 
   getActiveStates(): { defaultState: DocumentState; liveState: DocumentState } {
-    const activeFile = this.app.workspace.getActiveFile();
+    const activeFile = this.getTargetMarkdownFile();
     const defaultState = this.getActiveFileDefaultState(activeFile);
     if (!activeFile) {
-      return { defaultState, liveState: defaultState };
+      return {
+        defaultState,
+        liveState: this.currentLiveState || defaultState,
+      };
     }
-    if (!this.liveStateByPath.has(activeFile.path)) {
-      this.liveStateByPath.set(
-        activeFile.path,
-        JSON.parse(JSON.stringify(defaultState))
-      );
+
+    const key = normalizePath(activeFile.path);
+    const existingLive = this.liveStateByPath.get(key);
+
+    // Initialize liveState if not present, or if existingLive was empty before metadataCache loaded
+    if (
+      !existingLive ||
+      (Object.keys(existingLive.variables).length === 0 &&
+        Object.keys(defaultState.variables).length > 0)
+    ) {
+      const initialLive = JSON.parse(JSON.stringify(defaultState));
+      this.liveStateByPath.set(key, initialLive);
+      this.currentLiveState = initialLive;
+      return { defaultState, liveState: initialLive };
     }
-    const liveState = this.liveStateByPath.get(activeFile.path) || defaultState;
-    return { defaultState, liveState };
+
+    this.currentLiveState = existingLive;
+    return { defaultState, liveState: existingLive };
   }
 
   setActiveLiveState(nextState: DocumentState): void {
-    const activeFile = this.app.workspace.getActiveFile();
-    if (!activeFile) return;
-    this.liveStateByPath.set(activeFile.path, nextState);
+    this.currentLiveState = nextState;
+    const activeFile = this.getTargetMarkdownFile();
+    if (activeFile) {
+      this.liveStateByPath.set(normalizePath(activeFile.path), nextState);
+    }
     this.refreshInspectorLeaves();
-    this.app.workspace.trigger('markdown-preview-rerender');
+    this.rerenderAllMountedSections();
   }
 
   resetActiveLiveState(): void {
-    const activeFile = this.app.workspace.getActiveFile();
-    if (!activeFile) return;
+    const activeFile = this.getTargetMarkdownFile();
     const defaultState = this.getActiveFileDefaultState(activeFile);
-    this.liveStateByPath.set(
-      activeFile.path,
-      JSON.parse(JSON.stringify(defaultState))
-    );
+    const resetCopy = JSON.parse(JSON.stringify(defaultState));
+    this.currentLiveState = resetCopy;
+    if (activeFile) {
+      this.liveStateByPath.set(normalizePath(activeFile.path), resetCopy);
+    }
     this.refreshInspectorLeaves();
-    this.app.workspace.trigger('markdown-preview-rerender');
+    this.rerenderAllMountedSections();
   }
 
   async saveActiveLiveStateToFrontmatter(): Promise<void> {
-    const activeFile = this.app.workspace.getActiveFile();
+    const activeFile = this.getTargetMarkdownFile();
     if (!activeFile) return;
     const { liveState } = this.getActiveStates();
     await this.persistStateToPath(activeFile.path, liveState);
@@ -241,6 +409,7 @@ export default class CustomDirectivesPlugin extends Plugin {
     }
 
     this.refreshInspectorLeaves();
+    this.rerenderAllMountedSections();
   }
 
   refreshInspectorLeaves(): void {
@@ -271,4 +440,3 @@ export default class CustomDirectivesPlugin extends Plugin {
     }
   }
 }
-

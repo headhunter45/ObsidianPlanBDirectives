@@ -2,6 +2,8 @@ import React from 'react';
 import { DirectiveContext, DirectiveRegistry } from './types';
 import { isEnumVariable, resolveScalarValue } from './stateParser';
 import {
+  resolveStyledTag,
+  extractRenderableChildren,
   renderColorDirective,
   renderBgColorDirective,
   renderBorderDirective,
@@ -18,11 +20,9 @@ export function createDefaultDirectives(): DirectiveRegistry {
         return ctx.children || ctx.label || null;
       }
 
-      return (
-        <div className="my-2 pl-3 border-l-2 border-indigo-500/50 bg-indigo-950/20 py-1.5 rounded-r-md transition-all duration-200">
-          {ctx.children || ctx.label}
-        </div>
-      );
+      const { tag: Tag, unwrapSingleParagraph } = resolveStyledTag(ctx);
+      const content = extractRenderableChildren(ctx, unwrapSingleParagraph);
+      return <Tag dir={Tag === 'p' ? 'auto' : undefined}>{content}</Tag>;
     },
 
     unless: (ctx: DirectiveContext) => {
@@ -34,11 +34,9 @@ export function createDefaultDirectives(): DirectiveRegistry {
         return ctx.children || ctx.label || null;
       }
 
-      return (
-        <div className="my-2 pl-3 border-l-2 border-amber-500/50 bg-amber-950/20 py-1.5 rounded-r-md">
-          {ctx.children || ctx.label}
-        </div>
-      );
+      const { tag: Tag, unwrapSingleParagraph } = resolveStyledTag(ctx);
+      const content = extractRenderableChildren(ctx, unwrapSingleParagraph);
+      return <Tag dir={Tag === 'p' ? 'auto' : undefined}>{content}</Tag>;
     },
 
     color: renderColorDirective,
@@ -60,7 +58,7 @@ export function createDefaultDirectives(): DirectiveRegistry {
       }
 
       return (
-        <span className="inline-flex items-center px-1.5 py-0.5 mx-0.5 rounded font-mono font-medium text-xs bg-indigo-900/60 text-indigo-200 border border-indigo-700/50 shadow-sm">
+        <span className="cd-var-pill">
           {String(val !== undefined && val !== null ? val : '')}
         </span>
       );
@@ -72,34 +70,20 @@ export function createDefaultDirectives(): DirectiveRegistry {
       const active = Boolean(resolveScalarValue(raw as any));
 
       return (
-        <span
-          className={`inline-flex items-center gap-1 px-1.5 py-0.5 mx-0.5 rounded font-mono text-[11px] border ${
-            active
-              ? 'bg-emerald-950/70 text-emerald-300 border-emerald-700/60'
-              : 'bg-slate-900 text-slate-400 border-slate-700/60'
-          }`}
-        >
+        <span className={`cd-flag-pill ${active ? 'cd-flag-pill--true' : 'cd-flag-pill--false'}`}>
           <span>{key}</span>
-          <span className="font-bold">{active ? 'TRUE' : 'FALSE'}</span>
+          <strong>{active ? 'TRUE' : 'FALSE'}</strong>
         </span>
       );
     },
 
     badge: (ctx: DirectiveContext) => {
       const variant = ctx.attrs.variant || ctx.attrs.color || 'info';
-      const variants: Record<string, string> = {
-        success: 'bg-emerald-950 text-emerald-300 border-emerald-700/60',
-        danger: 'bg-rose-950 text-rose-300 border-rose-700/60',
-        warning: 'bg-amber-950 text-amber-300 border-amber-700/60',
-        info: 'bg-sky-950 text-sky-300 border-sky-700/60',
-        purple: 'bg-purple-950 text-purple-300 border-purple-700/60',
-      };
-      const style = variants[variant] || variants.info;
+      const allowed = new Set(['success', 'danger', 'warning', 'info', 'purple']);
+      const mod = allowed.has(variant) ? variant : 'info';
 
       return (
-        <span
-          className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold border ${style} mx-0.5`}
-        >
+        <span className={`cd-badge cd-badge--${mod}`}>
           {ctx.label || ctx.attrs.text || ctx.children || 'Badge'}
         </span>
       );
@@ -107,20 +91,19 @@ export function createDefaultDirectives(): DirectiveRegistry {
 
     callout: (ctx: DirectiveContext) => {
       const type = ctx.attrs.type || 'info';
-      const styles: Record<string, string> = {
-        info: 'border-sky-500/60 bg-sky-950/30 text-sky-200',
-        warning: 'border-amber-500/60 bg-amber-950/30 text-amber-200',
-        danger: 'border-rose-500/60 bg-rose-950/30 text-rose-200',
-        success: 'border-emerald-500/60 bg-emerald-950/30 text-emerald-200',
-      };
-      const boxStyle = styles[type] || styles.info;
+      const allowed = new Set(['info', 'warning', 'danger', 'success']);
+      const mod = allowed.has(type) ? type : 'info';
+
+      if (!ctx.label) {
+        const { tag: Tag, unwrapSingleParagraph } = resolveStyledTag(ctx);
+        const content = extractRenderableChildren(ctx, unwrapSingleParagraph);
+        return <Tag className={`cd-callout cd-callout--${mod}`}>{content}</Tag>;
+      }
 
       return (
-        <div className={`my-3 p-3 rounded-lg border-l-4 ${boxStyle}`}>
-          {ctx.label && (
-            <div className="font-semibold text-xs uppercase tracking-wider mb-1">{ctx.label}</div>
-          )}
-          <div className="text-sm">{ctx.children}</div>
+        <div className={`cd-callout cd-callout--${mod}`}>
+          {ctx.label && <div className="cd-callout-title">{ctx.label}</div>}
+          <div>{ctx.children}</div>
         </div>
       );
     },
@@ -130,18 +113,12 @@ export function createDefaultDirectives(): DirectiveRegistry {
       const mood = ctx.attrs.mood;
 
       return (
-        <div className="my-3 rounded-lg border border-slate-800 bg-slate-900/70 p-3 shadow-sm">
-          <div className="flex items-center justify-between mb-1.5">
-            <span className="text-xs font-bold uppercase tracking-wider text-indigo-300">
-              {speaker}
-            </span>
-            {mood && (
-              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">
-                {mood}
-              </span>
-            )}
+        <div className="cd-dialogue">
+          <div className="cd-dialogue-header">
+            <span className="cd-dialogue-speaker">{speaker}</span>
+            {mood && <span className="cd-dialogue-mood">{mood}</span>}
           </div>
-          <div className="text-sm text-slate-200">{ctx.children}</div>
+          <div>{ctx.children}</div>
         </div>
       );
     },
@@ -171,14 +148,10 @@ export function createDefaultDirectives(): DirectiveRegistry {
       };
 
       return (
-        <div className="my-3 p-3 rounded-lg border border-indigo-800/50 bg-indigo-950/20 flex flex-col gap-2">
-          <div className="text-xs text-slate-300">{ctx.children}</div>
+        <div className="cd-choice">
+          <div>{ctx.children}</div>
           <div>
-            <button
-              type="button"
-              onClick={handleClick}
-              className="px-3 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition-colors cursor-pointer"
-            >
+            <button type="button" onClick={handleClick} className="cd-btn cd-btn--primary">
               {buttonLabel}
             </button>
           </div>
@@ -189,6 +162,10 @@ export function createDefaultDirectives(): DirectiveRegistry {
 }
 
 export const DEFAULT_DIRECTIVES_SOURCE = `// Custom Directives Registry & Helpers
+// Built-in directives (if, unless, color, bgColor, border, var, flag, badge, callout, dialogue, choice)
+// are provided automatically by the shared core engine.
+// Any directives exported below are merged on top of the built-in directives.
+//
 // Available in context:
 //   - kind: 'text' | 'leaf' | 'container'
 //   - node: raw MDAST node
@@ -196,84 +173,26 @@ export const DEFAULT_DIRECTIVES_SOURCE = `// Custom Directives Registry & Helper
 //   - label: optional bracketed string, e.g. :color[some text]{hex="#123456"}
 //   - state: working copy of YAML state ({ data, variables, arrays })
 //   - children: rendered React children
+//   - rawChildren: raw MDAST child nodes
 //   - evaluateCondition(expr): boolean (accepts declarative attrs object or JS expression string)
 //   - evaluateExpression(expr): any (evaluates JS expression against state)
 //   - updateState((oldDefaultState, liveState) => newDefaultState): saves new default state
 
 export default {
-  // Conditional: :::if{flag="f_handoff_done"}, :::if{var="s_firm_name" is="..."},
-  // ::if{var="s_posture" isNot="cheap"}, :::if{value="A Scene" isIn="metCharacters"}
-  if: ({ node, kind, attrs, children, label, evaluateCondition }) => {
-    const show = evaluateCondition(attrs);
-    if (!show) return null;
-
-    const isText = (node && node.type === 'textDirective') || kind === 'text';
-    if (isText) {
-      return children || label || null;
-    }
-
+  // Example custom directive: :highlight[important text]{color="#fde047"}
+  highlight: ({ label, children, attrs }) => {
+    const color = attrs.color || 'rgba(250, 204, 21, 0.25)';
     return React.createElement(
-      'div',
+      'span',
       {
-        className: 'my-2 pl-3 border-l-2 border-indigo-500/50 bg-indigo-950/20 py-1.5 rounded-r-md transition-all duration-200'
+        style: {
+          backgroundColor: color,
+          padding: '0.1rem 0.35rem',
+          borderRadius: '0.25rem',
+        },
       },
       children || label
     );
   },
-
-  // Inverse Condition: :::unless{...} or :unless[text]{...}
-  unless: ({ node, kind, attrs, children, label, evaluateCondition }) => {
-    const show = !evaluateCondition(attrs);
-    if (!show) return null;
-
-    const isText = (node && node.type === 'textDirective') || kind === 'text';
-    if (isText) {
-      return children || label || null;
-    }
-
-    return React.createElement(
-      'div',
-      { className: 'my-2 pl-3 border-l-2 border-amber-500/50 bg-amber-950/20 py-1.5 rounded-r-md' },
-      children || label
-    );
-  },
-
-  // Dynamic Variable Text: :var[s_firm_name] or :var{expr="n_times_talked_to_bubba + 1"}
-  var: ({ label, attrs, evaluateExpression }) => {
-    const target = label || attrs.name || attrs.var || attrs.id;
-    const val = attrs.expr
-      ? evaluateExpression(attrs.expr)
-      : target
-      ? evaluateExpression(target)
-      : '';
-
-    return React.createElement(
-      'span',
-      {
-        className: 'inline-flex items-center px-1.5 py-0.5 mx-0.5 rounded font-mono font-medium text-xs bg-indigo-900/60 text-indigo-200 border border-indigo-700/50 shadow-sm'
-      },
-      String(val !== undefined && val !== null ? val : '')
-    );
-  },
-
-  // Inline Badge: :badge[Content]{variant="success"}
-  badge: ({ label, attrs, children }) => {
-    const variant = attrs.variant || attrs.color || 'info';
-    const variants = {
-      success: 'bg-emerald-950 text-emerald-300 border-emerald-700/60',
-      danger: 'bg-rose-950 text-rose-300 border-rose-700/60',
-      warning: 'bg-amber-950 text-amber-300 border-amber-700/60',
-      info: 'bg-sky-950 text-sky-300 border-sky-700/60',
-      purple: 'bg-purple-950 text-purple-300 border-purple-700/60',
-    };
-    const style = variants[variant] || variants.info;
-
-    return React.createElement(
-      'span',
-      { className: \`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold border \${style} mx-0.5\` },
-      label || attrs.text || children || 'Badge'
-    );
-  }
 };
 `;
-

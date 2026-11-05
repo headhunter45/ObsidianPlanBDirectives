@@ -127,7 +127,7 @@ export function resolveStyledTag(ctx: DirectiveContext): {
   return { tag: 'div', unwrapSingleParagraph: false };
 }
 
-function extractRenderableChildren(
+export function extractRenderableChildren(
   ctx: DirectiveContext,
   unwrapSingleParagraph: boolean
 ): React.ReactNode {
@@ -155,7 +155,11 @@ export function renderColorDirective(ctx: DirectiveContext): React.ReactNode {
   const content = extractRenderableChildren(ctx, unwrapSingleParagraph);
   const style: React.CSSProperties | undefined = value ? { color: value } : undefined;
 
-  return <Tag style={style}>{content}</Tag>;
+  return (
+    <Tag dir={Tag === 'p' ? 'auto' : undefined} style={style}>
+      {content}
+    </Tag>
+  );
 }
 
 export function renderBgColorDirective(ctx: DirectiveContext): React.ReactNode {
@@ -170,7 +174,11 @@ export function renderBgColorDirective(ctx: DirectiveContext): React.ReactNode {
       }
     : undefined;
 
-  return <Tag style={style}>{content}</Tag>;
+  return (
+    <Tag dir={Tag === 'p' ? 'auto' : undefined} style={style}>
+      {content}
+    </Tag>
+  );
 }
 
 export function renderBorderDirective(ctx: DirectiveContext): React.ReactNode {
@@ -191,6 +199,10 @@ export function renderBorderDirective(ctx: DirectiveContext): React.ReactNode {
       }
     : undefined;
 
-  return <Tag style={style}>{content}</Tag>;
+  return (
+    <Tag dir={Tag === 'p' ? 'auto' : undefined} style={style}>
+      {content}
+    </Tag>
+  );
 }
 

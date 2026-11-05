@@ -182,22 +182,16 @@ export const StateInspectorDock: React.FC<StateInspectorDockProps> = ({
   const arrayEntries = Object.entries(liveState.arrays || {});
 
   return (
-    <aside className="w-96 h-full border-l border-slate-800 bg-slate-900/95 flex flex-col shrink-0 select-none z-10">
+    <aside className="cd-inspector">
       {/* Top Header Bar */}
-      <div className="px-3 py-2.5 border-b border-slate-800 bg-slate-950/60 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Sliders className="w-4 h-4 text-amber-400" />
-          <span className="text-xs font-bold uppercase tracking-wider text-slate-200">
-            State Inspector
-          </span>
+      <div className="cd-inspector-header">
+        <div className="cd-inspector-title-group">
+          <Sliders size={15} color="#fbbf24" />
+          <span className="cd-inspector-title">State Inspector</span>
           {isDirty ? (
-            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-950/80 text-amber-300 border border-amber-700/60">
-              Live Modified
-            </span>
+            <span className="cd-status-pill cd-status-pill--dirty">Live Modified</span>
           ) : (
-            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-950/60 text-emerald-300 border border-emerald-800/50">
-              Synced
-            </span>
+            <span className="cd-status-pill cd-status-pill--synced">Synced</span>
           )}
         </div>
 
@@ -205,26 +199,22 @@ export const StateInspectorDock: React.FC<StateInspectorDockProps> = ({
           type="button"
           onClick={onClose}
           title="Close State Inspector"
-          className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+          className="cd-btn--icon"
         >
-          <X className="w-4 h-4" />
+          <X size={15} />
         </button>
       </div>
 
       {/* Save / Reset Action Bar */}
-      <div className="px-3 py-2 border-b border-slate-800 bg-slate-900 flex items-center justify-between gap-2">
+      <div className="cd-inspector-toolbar">
         <button
           type="button"
           onClick={onSaveToDefault}
           disabled={!isDirty}
           title="Persist current live values back into document YAML frontmatter"
-          className={`flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded text-xs font-medium transition-colors ${
-            isDirty
-              ? 'bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer shadow-sm'
-              : 'bg-slate-800/60 text-slate-500 cursor-not-allowed'
-          }`}
+          className="cd-btn cd-btn--primary cd-btn--flex1"
         >
-          <Save className="w-3.5 h-3.5" />
+          <Save size={14} />
           <span>Save to Frontmatter</span>
         </button>
 
@@ -233,33 +223,27 @@ export const StateInspectorDock: React.FC<StateInspectorDockProps> = ({
           onClick={onResetToDefault}
           disabled={!isDirty}
           title="Discard temporary live edits and restore YAML default state"
-          className={`flex items-center gap-1 px-2.5 py-1.5 rounded text-xs font-medium transition-colors ${
-            isDirty
-              ? 'bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer'
-              : 'bg-slate-800/40 text-slate-600 cursor-not-allowed'
-          }`}
+          className="cd-btn"
         >
-          <RotateCcw className="w-3.5 h-3.5" />
+          <RotateCcw size={14} />
           <span>Reset</span>
         </button>
       </div>
 
       {/* Single Scroll Flat Content Area (No Tabs) */}
-      <div className="flex-1 overflow-y-auto p-3 space-y-5">
+      <div className="cd-inspector-body">
         {/* SECTION 1: VARIABLES */}
-        <section className="space-y-2.5">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-1">
-            <h3 className="text-[11px] font-bold uppercase tracking-wider text-indigo-300">
-              Variables ({variableEntries.length})
-            </h3>
-            <span className="text-[10px] font-mono text-slate-400">state.variables</span>
+        <section className="cd-section">
+          <div className="cd-section-header">
+            <h3 className="cd-section-title">Variables ({variableEntries.length})</h3>
+            <span className="cd-section-subtitle">state.variables</span>
           </div>
 
           {variableEntries.length === 0 && (
-            <p className="text-xs text-slate-400 italic">No variables defined in state.</p>
+            <p className="cd-empty-text">No variables defined in state.</p>
           )}
 
-          <div className="space-y-2">
+          <div className="cd-list">
             {variableEntries.map(([key, val]) => {
               // 1. Enum variable ({ value, options })
               if (isEnumVariable(val)) {
@@ -267,51 +251,46 @@ export const StateInspectorDock: React.FC<StateInspectorDockProps> = ({
                 const customDraft = enumCustomInputs[key] ?? '';
 
                 return (
-                  <div
-                    key={key}
-                    className="p-2 rounded border border-slate-800 bg-slate-950/70 space-y-1.5"
-                  >
-                    <div className="flex items-center justify-between gap-1">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <span className="font-mono text-xs text-slate-200 truncate" title={key}>
+                  <div key={key} className="cd-card">
+                    <div className="cd-row-between">
+                      <div className="cd-row-inline">
+                        <span className="cd-var-name" title={key}>
                           {key}
                         </span>
-                        <span className="text-[10px] font-mono px-1 py-0.2 rounded bg-purple-950/80 text-purple-300 border border-purple-800/50">
-                          enum
-                        </span>
+                        <span className="cd-type-badge cd-type-badge--enum">enum</span>
                         {!isOptionValid && (
                           <span
-                            className="inline-flex items-center gap-0.5 text-[10px] font-mono px-1 rounded bg-rose-950 text-rose-300 border border-rose-800/60"
+                            className="cd-type-badge cd-type-badge--invalid"
                             title="Current value is not in options array (isNotValid)"
                           >
-                            <AlertTriangle className="w-2.5 h-2.5" /> invalid
+                            <AlertTriangle size={11} /> invalid
                           </span>
                         )}
                       </div>
                       <button
                         type="button"
                         onClick={() => handleDeleteVariable(key)}
-                        className="text-slate-400 hover:text-rose-400 p-0.5"
+                        className="cd-btn--icon cd-btn--danger"
                         title={`Delete ${key}`}
                       >
-                        <Trash2 className="w-3 h-3" />
+                        <Trash2 size={13} />
                       </button>
                     </div>
 
-                    <div className="flex items-center gap-1.5">
+                    <div className="cd-row-inline">
                       <select
-                        value={String(val.value)}
+                        value={String(val.value ?? '')}
                         onChange={(e) =>
                           handleUpdateVariable(key, {
                             ...val,
                             value: parseScalarInput(e.target.value),
                           })
                         }
-                        className="flex-1 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs font-mono text-slate-100 focus:outline-none focus:border-indigo-500"
+                        className="cd-select"
                       >
                         {!isOptionValid && (
-                          <option value={String(val.value)}>
-                            {String(val.value)} (unlisted value)
+                          <option value={String(val.value ?? '')}>
+                            {String(val.value ?? '(empty)')} (unlisted value)
                           </option>
                         )}
                         {val.options.map((opt, i) => (
@@ -323,15 +302,15 @@ export const StateInspectorDock: React.FC<StateInspectorDockProps> = ({
                     </div>
 
                     {/* Custom test value / option input for testing isValid / isNotValid */}
-                    <div className="flex items-center gap-1 pt-0.5">
+                    <div className="cd-row-inline">
                       <input
                         type="text"
                         value={customDraft}
                         onChange={(e) =>
                           setEnumCustomInputs((prev) => ({ ...prev, [key]: e.target.value }))
                         }
-                        placeholder="Test custom value or +option..."
-                        className="flex-1 bg-slate-900/60 border border-slate-800 rounded px-2 py-0.5 text-[11px] font-mono text-slate-300 focus:outline-none focus:border-indigo-500"
+                        placeholder="Test value or +option..."
+                        className="cd-input"
                       />
                       <button
                         type="button"
@@ -344,7 +323,7 @@ export const StateInspectorDock: React.FC<StateInspectorDockProps> = ({
                           setEnumCustomInputs((prev) => ({ ...prev, [key]: '' }));
                         }}
                         title="Set enum value directly (useful to test invalid enum values)"
-                        className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-slate-300"
+                        className="cd-btn cd-btn--sm"
                       >
                         Set Val
                       </button>
@@ -361,7 +340,7 @@ export const StateInspectorDock: React.FC<StateInspectorDockProps> = ({
                           setEnumCustomInputs((prev) => ({ ...prev, [key]: '' }));
                         }}
                         title="Add value to allowed options list"
-                        className="px-1.5 py-0.5 rounded bg-purple-950/80 hover:bg-purple-900 text-[10px] font-mono text-purple-200 border border-purple-800/50"
+                        className="cd-btn cd-btn--sm"
                       >
                         +Opt
                       </button>
@@ -373,38 +352,29 @@ export const StateInspectorDock: React.FC<StateInspectorDockProps> = ({
               // 2. Boolean variable (flag)
               if (typeof val === 'boolean') {
                 return (
-                  <div
-                    key={key}
-                    className="p-2 rounded border border-slate-800 bg-slate-950/70 flex items-center justify-between gap-2"
-                  >
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="font-mono text-xs text-slate-200 truncate" title={key}>
+                  <div key={key} className="cd-card cd-card--row">
+                    <div className="cd-row-inline">
+                      <span className="cd-var-name" title={key}>
                         {key}
                       </span>
-                      <span className="text-[10px] font-mono px-1 rounded bg-emerald-950/80 text-emerald-300 border border-emerald-800/50">
-                        flag
-                      </span>
+                      <span className="cd-type-badge cd-type-badge--flag">flag</span>
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="cd-row-inline">
                       <button
                         type="button"
                         onClick={() => handleUpdateVariable(key, !val)}
-                        className={`px-2.5 py-0.5 rounded text-xs font-mono font-semibold border transition-colors cursor-pointer ${
-                          val
-                            ? 'bg-emerald-600/30 text-emerald-200 border-emerald-500/60'
-                            : 'bg-slate-900 text-slate-400 border-slate-700'
-                        }`}
+                        className={`cd-flag-toggle ${val ? 'cd-flag-toggle--on' : ''}`}
                       >
                         {val ? 'TRUE' : 'FALSE'}
                       </button>
                       <button
                         type="button"
                         onClick={() => handleDeleteVariable(key)}
-                        className="text-slate-400 hover:text-rose-400 p-0.5"
+                        className="cd-btn--icon cd-btn--danger"
                         title={`Delete ${key}`}
                       >
-                        <Trash2 className="w-3 h-3" />
+                        <Trash2 size={13} />
                       </button>
                     </div>
                   </div>
@@ -414,24 +384,19 @@ export const StateInspectorDock: React.FC<StateInspectorDockProps> = ({
               // 3. Numeric variable
               if (typeof val === 'number') {
                 return (
-                  <div
-                    key={key}
-                    className="p-2 rounded border border-slate-800 bg-slate-950/70 flex items-center justify-between gap-2"
-                  >
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="font-mono text-xs text-slate-200 truncate" title={key}>
+                  <div key={key} className="cd-card cd-card--row">
+                    <div className="cd-row-inline">
+                      <span className="cd-var-name" title={key}>
                         {key}
                       </span>
-                      <span className="text-[10px] font-mono px-1 rounded bg-sky-950/80 text-sky-300 border border-sky-800/50">
-                        number
-                      </span>
+                      <span className="cd-type-badge cd-type-badge--number">number</span>
                     </div>
 
-                    <div className="flex items-center gap-1 shrink-0">
+                    <div className="cd-row-inline">
                       <button
                         type="button"
                         onClick={() => handleUpdateVariable(key, val - 1)}
-                        className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-xs font-mono text-slate-200"
+                        className="cd-btn cd-btn--sm"
                       >
                         -
                       </button>
@@ -442,22 +407,22 @@ export const StateInspectorDock: React.FC<StateInspectorDockProps> = ({
                           const parsed = Number(e.target.value);
                           handleUpdateVariable(key, Number.isNaN(parsed) ? 0 : parsed);
                         }}
-                        className="w-16 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-xs font-mono text-center text-slate-100 focus:outline-none focus:border-indigo-500"
+                        className="cd-input cd-input--number"
                       />
                       <button
                         type="button"
                         onClick={() => handleUpdateVariable(key, val + 1)}
-                        className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-xs font-mono text-slate-200"
+                        className="cd-btn cd-btn--sm"
                       >
                         +
                       </button>
                       <button
                         type="button"
                         onClick={() => handleDeleteVariable(key)}
-                        className="text-slate-400 hover:text-rose-400 p-0.5"
+                        className="cd-btn--icon cd-btn--danger"
                         title={`Delete ${key}`}
                       >
-                        <Trash2 className="w-3 h-3" />
+                        <Trash2 size={13} />
                       </button>
                     </div>
                   </div>
@@ -466,33 +431,28 @@ export const StateInspectorDock: React.FC<StateInspectorDockProps> = ({
 
               // 4. String or fallback variable (textbox)
               return (
-                <div
-                  key={key}
-                  className="p-2 rounded border border-slate-800 bg-slate-950/70 space-y-1"
-                >
-                  <div className="flex items-center justify-between gap-1">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="font-mono text-xs text-slate-200 truncate" title={key}>
+                <div key={key} className="cd-card">
+                  <div className="cd-row-between">
+                    <div className="cd-row-inline">
+                      <span className="cd-var-name" title={key}>
                         {key}
                       </span>
-                      <span className="text-[10px] font-mono px-1 rounded bg-amber-950/80 text-amber-300 border border-amber-800/50">
-                        string
-                      </span>
+                      <span className="cd-type-badge cd-type-badge--string">string</span>
                     </div>
                     <button
                       type="button"
                       onClick={() => handleDeleteVariable(key)}
-                      className="text-slate-400 hover:text-rose-400 p-0.5"
+                      className="cd-btn--icon cd-btn--danger"
                       title={`Delete ${key}`}
                     >
-                      <Trash2 className="w-3 h-3" />
+                      <Trash2 size={13} />
                     </button>
                   </div>
                   <input
                     type="text"
                     value={String(val ?? '')}
                     onChange={(e) => handleUpdateVariable(key, e.target.value)}
-                    className="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs font-mono text-slate-100 focus:outline-none focus:border-indigo-500"
+                    className="cd-input"
                   />
                 </div>
               );
@@ -500,25 +460,20 @@ export const StateInspectorDock: React.FC<StateInspectorDockProps> = ({
           </div>
 
           {/* Add Variable Form */}
-          <form
-            onSubmit={handleAddVariable}
-            className="p-2 rounded border border-dashed border-slate-700/80 bg-slate-950/40 space-y-2"
-          >
-            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              + Add Variable
-            </div>
-            <div className="flex gap-1.5">
+          <form onSubmit={handleAddVariable} className="cd-add-form">
+            <div className="cd-add-form-title">+ Add Variable</div>
+            <div className="cd-row-inline">
               <input
                 type="text"
                 value={newVarName}
                 onChange={(e) => setNewVarName(e.target.value)}
                 placeholder="Variable name (e.g. f_met_judge)"
-                className="flex-1 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs font-mono text-slate-200 focus:outline-none focus:border-indigo-500"
+                className="cd-input"
               />
               <select
                 value={newVarType}
                 onChange={(e) => setNewVarType(e.target.value as any)}
-                className="bg-slate-900 border border-slate-700 rounded px-1.5 py-1 text-xs font-mono text-slate-200 focus:outline-none focus:border-indigo-500"
+                className="cd-select cd-select--auto"
               >
                 <option value="boolean">flag</option>
                 <option value="number">number</option>
@@ -533,11 +488,11 @@ export const StateInspectorDock: React.FC<StateInspectorDockProps> = ({
                 value={newVarOptions}
                 onChange={(e) => setNewVarOptions(e.target.value)}
                 placeholder="Options (comma-separated: honest, cheap)"
-                className="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs font-mono text-slate-200 focus:outline-none focus:border-indigo-500"
+                className="cd-input"
               />
             )}
 
-            <div className="flex gap-1.5">
+            <div className="cd-row-inline">
               <input
                 type="text"
                 value={newVarValue}
@@ -549,81 +504,64 @@ export const StateInspectorDock: React.FC<StateInspectorDockProps> = ({
                     ? 'Initial number (0)'
                     : 'Initial value'
                 }
-                className="flex-1 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs font-mono text-slate-200 focus:outline-none focus:border-indigo-500"
+                className="cd-input"
               />
-              <button
-                type="submit"
-                className="px-2.5 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium flex items-center gap-1 cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" /> Add
+              <button type="submit" className="cd-btn cd-btn--primary">
+                <Plus size={14} /> Add
               </button>
             </div>
           </form>
         </section>
 
         {/* SECTION 2: ARRAYS */}
-        <section className="space-y-2.5">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-1">
-            <h3 className="text-[11px] font-bold uppercase tracking-wider text-indigo-300">
-              Arrays ({arrayEntries.length})
-            </h3>
-            <span className="text-[10px] font-mono text-slate-400">state.arrays</span>
+        <section className="cd-section">
+          <div className="cd-section-header">
+            <h3 className="cd-section-title">Arrays ({arrayEntries.length})</h3>
+            <span className="cd-section-subtitle">state.arrays</span>
           </div>
 
           {arrayEntries.length === 0 && (
-            <p className="text-xs text-slate-400 italic">No arrays defined in state.</p>
+            <p className="cd-empty-text">No arrays defined in state.</p>
           )}
 
-          <div className="space-y-2.5">
+          <div className="cd-list">
             {arrayEntries.map(([arrayKey, items]) => (
-              <div
-                key={arrayKey}
-                className="p-2 rounded border border-slate-800 bg-slate-950/70 space-y-2"
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-mono text-xs font-semibold text-slate-200">
-                      {arrayKey}
-                    </span>
-                    <span className="text-[10px] font-mono px-1.5 rounded bg-slate-800 text-slate-300">
-                      {items.length}
-                    </span>
+              <div key={arrayKey} className="cd-card">
+                <div className="cd-row-between">
+                  <div className="cd-row-inline">
+                    <span className="cd-var-name">{arrayKey}</span>
+                    <span className="cd-count-badge">{items.length}</span>
                   </div>
                   <button
                     type="button"
                     onClick={() => handleDeleteArray(arrayKey)}
-                    className="text-slate-400 hover:text-rose-400 p-0.5"
+                    className="cd-btn--icon cd-btn--danger"
                     title={`Delete array ${arrayKey}`}
                   >
-                    <Trash2 className="w-3 h-3" />
+                    <Trash2 size={13} />
                   </button>
                 </div>
 
                 {/* Array items as chips */}
-                <div className="flex flex-wrap gap-1">
+                <div className="cd-chip-list">
                   {items.map((item, idx) => (
-                    <span
-                      key={idx}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-mono bg-slate-800 text-slate-200 border border-slate-700"
-                    >
+                    <span key={idx} className="cd-chip">
                       <span>{String(item)}</span>
                       <button
                         type="button"
                         onClick={() => handleRemoveArrayItem(arrayKey, idx)}
-                        className="text-slate-400 hover:text-rose-400"
+                        className="cd-chip-remove"
                         title="Remove item"
                       >
-                        <X className="w-3 h-3" />
+                        <X size={12} />
                       </button>
                     </span>
                   ))}
-                  {items.length === 0 && (
-                    <span className="text-[11px] text-slate-400 italic">Empty list</span>
-                  )}
+                  {items.length === 0 && <span className="cd-empty-text">Empty list</span>}
                 </div>
 
                 {/* Add item to this array */}
-                <div className="flex gap-1">
+                <div className="cd-row-inline">
                   <input
                     type="text"
                     value={arrayItemInputs[arrayKey] ?? ''}
@@ -637,12 +575,12 @@ export const StateInspectorDock: React.FC<StateInspectorDockProps> = ({
                       }
                     }}
                     placeholder={`Add item to ${arrayKey}...`}
-                    className="flex-1 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs font-mono text-slate-200 focus:outline-none focus:border-indigo-500"
+                    className="cd-input"
                   />
                   <button
                     type="button"
                     onClick={() => handleAddArrayItem(arrayKey)}
-                    className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-mono"
+                    className="cd-btn cd-btn--sm"
                   >
                     + Add
                   </button>
@@ -652,33 +590,29 @@ export const StateInspectorDock: React.FC<StateInspectorDockProps> = ({
           </div>
 
           {/* Add New Array Form */}
-          <form
-            onSubmit={handleAddArray}
-            className="p-2 rounded border border-dashed border-slate-700/80 bg-slate-950/40 flex gap-1.5"
-          >
-            <input
-              type="text"
-              value={newArrayName}
-              onChange={(e) => setNewArrayName(e.target.value)}
-              placeholder="New array name (e.g. inventory)"
-              className="flex-1 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs font-mono text-slate-200 focus:outline-none focus:border-indigo-500"
-            />
-            <button
-              type="submit"
-              className="px-2.5 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium flex items-center gap-1 cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" /> Array
-            </button>
+          <form onSubmit={handleAddArray} className="cd-add-form">
+            <div className="cd-row-inline">
+              <input
+                type="text"
+                value={newArrayName}
+                onChange={(e) => setNewArrayName(e.target.value)}
+                placeholder="New array name (e.g. inventory)"
+                className="cd-input"
+              />
+              <button type="submit" className="cd-btn cd-btn--primary">
+                <Plus size={14} /> Array
+              </button>
+            </div>
           </form>
         </section>
 
         {/* SECTION 3: DATA TREE (state.data) */}
-        <section className="space-y-2">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-1">
-            <h3 className="text-[11px] font-bold uppercase tracking-wider text-indigo-300 flex items-center gap-1">
-              <Database className="w-3 h-3" /> Data Tree
+        <section className="cd-section">
+          <div className="cd-section-header">
+            <h3 className="cd-section-title">
+              <Database size={13} /> Data Tree
             </h3>
-            <span className="text-[10px] font-mono text-slate-400">state.data</span>
+            <span className="cd-section-subtitle">state.data</span>
           </div>
 
           <textarea
@@ -692,27 +626,29 @@ export const StateInspectorDock: React.FC<StateInspectorDockProps> = ({
               setDataJsonDraft(e.target.value);
               setDataJsonError(null);
             }}
-            className="w-full bg-slate-950 border border-slate-800 rounded p-2 text-[11px] font-mono text-slate-300 focus:outline-none focus:border-indigo-500"
+            className="cd-textarea"
           />
-          {dataJsonError && <p className="text-[11px] text-rose-400 font-mono">{dataJsonError}</p>}
+          {dataJsonError && (
+            <p className="cd-type-badge cd-type-badge--invalid">{dataJsonError}</p>
+          )}
           {dataJsonDraft !== null && (
-            <div className="flex justify-end gap-1.5">
+            <div className="cd-row-inline">
               <button
                 type="button"
                 onClick={() => {
                   setDataJsonDraft(null);
                   setDataJsonError(null);
                 }}
-                className="px-2 py-1 rounded bg-slate-800 text-slate-300 text-xs"
+                className="cd-btn cd-btn--sm"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleApplyDataJson}
-                className="px-2 py-1 rounded bg-indigo-600 text-white text-xs flex items-center gap-1"
+                className="cd-btn cd-btn--primary cd-btn--sm"
               >
-                <Check className="w-3 h-3" /> Apply Data JSON
+                <Check size={12} /> Apply Data JSON
               </button>
             </div>
           )}
@@ -721,4 +657,3 @@ export const StateInspectorDock: React.FC<StateInspectorDockProps> = ({
     </aside>
   );
 };
-

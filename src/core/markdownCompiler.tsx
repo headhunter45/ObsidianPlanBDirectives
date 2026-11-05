@@ -24,11 +24,225 @@ export interface CompiledMarkdownResult {
   error?: string | null;
 }
 
+export interface ContainerDirectiveRange {
+  startLine: number;
+  endLine: number;
+}
+
 const processor = unified()
   .use(remarkParse)
   .use(remarkFrontmatter, ['yaml'])
   .use(remarkGfm)
   .use(remarkDirective);
+
+/**
+ * Normalizes directive attribute blocks `{...}` so that:
+ * 1. Commas separating attributes (e.g. `{var="x", is="y"}`) are replaced with spaces,
+ *    while preserving commas inside quoted string values.
+ * 2. Unquoted attribute values (e.g. `{var="x" isLessThan=3}`) are wrapped in quotes
+ *    so `remark-directive` parses them without failing.
+ */
+export function normalizeDirectiveAttributeBlock(attrContent: string): string {
+  let out = '';
+  let inQuote: '"' | "'" | null = null;
+  let i = 0;
+
+  while (i < attrContent.length) {
+    const ch = attrContent[i];
+
+    if (inQuote) {
+      out += ch;
+      if (ch === '\\' && i + 1 < attrContent.length) {
+        i++;
+        out += attrContent[i];
+      } else if (ch === inQuote) {
+        inQuote = null;
+      }
+      i++;
+      continue;
+    }
+
+    if (ch === '"' || ch === "'") {
+      inQuote = ch;
+      out += ch;
+      i++;
+      continue;
+    }
+
+    // Replace comma separators outside of quotes with a space
+    if (ch === ',') {
+      out += ' ';
+      i++;
+      continue;
+    }
+
+    // Check for unquoted attribute value after '='
+    if (ch === '=') {
+      out += '=';
+      i++;
+      while (i < attrContent.length && (attrContent[i] === ' ' || attrContent[i] === '\t')) {
+        i++;
+      }
+      if (i < attrContent.length && attrContent[i] !== '"' && attrContent[i] !== "'") {
+        let val = '';
+        while (
+          i < attrContent.length &&
+          attrContent[i] !== ' ' &&
+          attrContent[i] !== '\t' &&
+          attrContent[i] !== ','
+        ) {
+          val += attrContent[i];
+          i++;
+        }
+        out += `"${val}"`;
+        continue;
+      }
+      continue;
+    }
+
+    out += ch;
+    i++;
+  }
+
+  return out;
+}
+
+/**
+ * Normalizes directive syntax across a markdown string (outside fenced code blocks):
+ * 1. Normalizes comma-separated attributes and unquoted values inside `{...}`.
+ * 2. Automatically adjusts colon counts on nested `:::` container directives so
+ *    outer containers always have more colons than inner containers, as required by `remark-directive`.
+ */
+export function normalizeDirectiveSyntax(source: string): string {
+  const lines = source.split(/\r?\n/);
+  let inYamlFrontmatter = false;
+  let inCodeFence = false;
+
+  const openStack: Array<{
+    lineIndex: number;
+    indent: string;
+    rest: string;
+    requiredColons: number;
+  }> = [];
+
+  for (let i = 0; i < lines.length; i++) {
+    let line = lines[i];
+
+    if (i === 0 && /^---\s*$/.test(line)) {
+      inYamlFrontmatter = true;
+      continue;
+    }
+    if (inYamlFrontmatter) {
+      if (/^(?:---|\.\.\.)\s*$/.test(line)) {
+        inYamlFrontmatter = false;
+      }
+      continue;
+    }
+
+    if (/^\s*(?:```|~~~)/.test(line)) {
+      inCodeFence = !inCodeFence;
+      continue;
+    }
+    if (inCodeFence) {
+      continue;
+    }
+
+    // 1. Normalize `{...}` attribute blocks on this line
+    line = line.replace(
+      /(:+[a-zA-Z0-9_-]+(?:\[[^\]]*\])?)\{([^}]*)\}/g,
+      (_full, prefix: string, attrsInner: string) => {
+        return `${prefix}{${normalizeDirectiveAttributeBlock(attrsInner)}}`;
+      }
+    );
+    lines[i] = line;
+
+    // 2. Track container directive opening and closing fences for nesting
+    const openMatch = line.match(/^(\s*)(:{3,})([a-zA-Z0-9_-]+.*)$/);
+    if (openMatch) {
+      openStack.push({
+        lineIndex: i,
+        indent: openMatch[1],
+        rest: openMatch[3],
+        requiredColons: openMatch[2].length,
+      });
+      continue;
+    }
+
+    const closeMatch = line.match(/^(\s*)(:{3,})(\s*)$/);
+    if (closeMatch && openStack.length > 0) {
+      const top = openStack.pop()!;
+      const colons = ':'.repeat(top.requiredColons);
+      lines[top.lineIndex] = `${top.indent}${colons}${top.rest}`;
+      lines[i] = `${closeMatch[1]}${colons}${closeMatch[3]}`;
+
+      if (openStack.length > 0) {
+        const parent = openStack[openStack.length - 1];
+        parent.requiredColons = Math.max(parent.requiredColons, top.requiredColons + 1);
+      }
+    }
+  }
+
+  return lines.join('\n');
+}
+
+/**
+ * Scans a full Markdown document and returns 0-based [startLine, endLine] ranges
+ * for all top-level multi-line `:::` container directives.
+ * Used by the Obsidian Reading View post-processor so container directives
+ * that span across blank lines, headings, or multiple paragraphs are compiled as a single unit.
+ */
+export function findTopLevelContainerRanges(fullText: string): ContainerDirectiveRange[] {
+  const lines = fullText.split(/\r?\n/);
+  const ranges: ContainerDirectiveRange[] = [];
+
+  let inYamlFrontmatter = false;
+  let inCodeFence = false;
+  let depth = 0;
+  let currentStart = -1;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+
+    if (i === 0 && /^---\s*$/.test(line)) {
+      inYamlFrontmatter = true;
+      continue;
+    }
+    if (inYamlFrontmatter) {
+      if (/^(?:---|\\.\\.\\.)\s*$/.test(line)) {
+        inYamlFrontmatter = false;
+      }
+      continue;
+    }
+
+    if (/^\s*(?:```|~~~)/.test(line)) {
+      inCodeFence = !inCodeFence;
+      continue;
+    }
+    if (inCodeFence) {
+      continue;
+    }
+
+    const openMatch = line.match(/^\s*(:{3,})([a-zA-Z0-9_-]+)/);
+    if (openMatch) {
+      if (depth === 0) {
+        currentStart = i;
+      }
+      depth++;
+      continue;
+    }
+
+    const closeMatch = line.match(/^\s*(:{3,})\s*$/);
+    if (closeMatch && depth > 0) {
+      depth--;
+      if (depth === 0 && currentStart >= 0) {
+        ranges.push({ startLine: currentStart, endLine: i });
+        currentStart = -1;
+      }
+    }
+  }
+
+  return ranges;
+}
 
 /**
  * Compiles Markdown/MDX source with YAML frontmatter and directives into React elements.
@@ -43,7 +257,8 @@ export function compileMarkdownWithDirectives(
   let frontmatter: Record<string, any> = {};
 
   try {
-    const mdast = processor.runSync(processor.parse(source));
+    const normalizedSource = normalizeDirectiveSyntax(source);
+    const mdast = processor.runSync(processor.parse(normalizedSource));
 
     const yamlNode = (mdast as any).children?.find((node: any) => node.type === 'yaml');
     if (yamlNode && yamlNode.value) {
@@ -66,9 +281,9 @@ export function compileMarkdownWithDirectives(
       switch (node.type) {
         case 'root':
           return (
-            <div key={key} className="space-y-3 leading-relaxed text-slate-200">
+            <React.Fragment key={key}>
               {node.children?.map((child: any, idx: number) => renderNode(child, idx))}
-            </div>
+            </React.Fragment>
           );
 
         case 'yaml':
@@ -77,16 +292,8 @@ export function compileMarkdownWithDirectives(
         case 'heading': {
           const depth = Math.min(6, Math.max(1, node.depth || 1)) as 1 | 2 | 3 | 4 | 5 | 6;
           const Tag = (`h${depth}`) as 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
-          const classNames: Record<number, string> = {
-            1: 'text-2xl font-bold text-slate-100 border-b border-slate-800 pb-2 mt-4 mb-2 tracking-tight flex items-center gap-2',
-            2: 'text-xl font-semibold text-slate-100 mt-4 mb-2 tracking-tight',
-            3: 'text-lg font-semibold text-indigo-300 mt-3 mb-1',
-            4: 'text-base font-medium text-slate-200 mt-2 mb-1',
-            5: 'text-sm font-medium text-slate-300 mt-2 mb-1',
-            6: 'text-xs font-medium uppercase tracking-wider text-slate-400 mt-2 mb-1',
-          };
           return (
-            <Tag key={key} className={classNames[depth] || classNames[1]}>
+            <Tag key={key} dir="auto">
               {node.children?.map((child: any, idx: number) => renderNode(child, idx))}
             </Tag>
           );
@@ -94,7 +301,7 @@ export function compileMarkdownWithDirectives(
 
         case 'paragraph':
           return (
-            <p key={key} className="my-2 leading-relaxed text-slate-300 text-sm">
+            <p key={key} dir="auto">
               {node.children?.map((child: any, idx: number) => renderNode(child, idx))}
             </p>
           );
@@ -104,34 +311,27 @@ export function compileMarkdownWithDirectives(
 
         case 'emphasis':
           return (
-            <em key={key} className="italic text-slate-200">
+            <em key={key}>
               {node.children?.map((c: any, i: number) => renderNode(c, i))}
             </em>
           );
 
         case 'strong':
           return (
-            <strong key={key} className="font-semibold text-slate-100">
+            <strong key={key}>
               {node.children?.map((c: any, i: number) => renderNode(c, i))}
             </strong>
           );
 
         case 'delete':
           return (
-            <del key={key} className="line-through text-slate-500">
+            <del key={key}>
               {node.children?.map((c: any, i: number) => renderNode(c, i))}
             </del>
           );
 
         case 'inlineCode':
-          return (
-            <code
-              key={key}
-              className="bg-slate-800/80 text-amber-300 px-1.5 py-0.5 rounded text-xs font-mono border border-slate-700/60"
-            >
-              {node.value}
-            </code>
-          );
+          return <code key={key}>{node.value}</code>;
 
         case 'code':
           return (
@@ -356,4 +556,3 @@ export function compileMarkdownWithDirectives(
     };
   }
 }
-

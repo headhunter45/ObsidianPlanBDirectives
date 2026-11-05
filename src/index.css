@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./core/directives.css";
 
 /* Custom scrollbars */
 ::-webkit-scrollbar {

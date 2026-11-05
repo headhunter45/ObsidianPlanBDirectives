@@ -105,7 +105,7 @@ export const DocPreview: React.FC<DocPreviewProps> = ({ compiled, isCompiling = 
         )}
 
         {/* Rendered Document Elements wrapped in ErrorBoundary */}
-        <div id="mdx-preview-content" className="max-w-3xl mx-auto py-2">
+        <div id="mdx-preview-content" className="max-w-3xl mx-auto py-2 space-y-3 leading-relaxed text-slate-200">
           <ErrorBoundary fallbackTitle="Document Render Exception">
             {compiled.element}
           </ErrorBoundary>
