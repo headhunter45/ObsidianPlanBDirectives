@@ -58,17 +58,8 @@ export default class CustomDirectivesPlugin extends Plugin {
       (leaf: WorkspaceLeaf) => new StateInspectorLeaf(leaf, this)
     );
 
-    this.addRibbonIcon('sliders', 'Toggle State Inspector', () => {
-      void this.toggleStateInspectorView();
-    });
-
-    this.addCommand({
-      id: 'toggle-state-inspector',
-      name: 'Toggle State Inspector',
-      hotkeys: [{ modifiers: ['Mod', 'Shift'], key: 's' }],
-      callback: () => {
-        void this.toggleStateInspectorView();
-      },
+    this.app.workspace.onLayoutReady(() => {
+      void this.ensureStateInspectorLeaf();
     });
 
     this.addSettingTab(new CustomDirectivesSettingTab(this.app, this));
@@ -448,12 +439,9 @@ export default class CustomDirectivesPlugin extends Plugin {
     }
   }
 
-  async toggleStateInspectorView(): Promise<void> {
+  async ensureStateInspectorLeaf(): Promise<void> {
     const existing = this.app.workspace.getLeavesOfType(VIEW_TYPE_STATE_INSPECTOR);
     if (existing.length > 0) {
-      for (const leaf of existing) {
-        leaf.detach();
-      }
       return;
     }
 
@@ -463,7 +451,6 @@ export default class CustomDirectivesPlugin extends Plugin {
         type: VIEW_TYPE_STATE_INSPECTOR,
         active: true,
       });
-      this.app.workspace.revealLeaf(rightLeaf);
     }
   }
 }

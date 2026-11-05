@@ -15,7 +15,7 @@ import { isEnumVariable } from '../core/stateParser';
 
 interface StateInspectorDockProps {
   isOpen: boolean;
-  onClose: () => void;
+  onClose?: () => void;
   defaultState: DocumentState;
   liveState: DocumentState;
   onChangeLiveState: (nextState: DocumentState) => void;
@@ -195,14 +195,16 @@ export const StateInspectorDock: React.FC<StateInspectorDockProps> = ({
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={onClose}
-          title="Close State Inspector"
-          className="cd-btn--icon"
-        >
-          <X size={15} />
-        </button>
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            title="Close State Inspector"
+            className="cd-btn--icon"
+          >
+            <X size={15} />
+          </button>
+        )}
       </div>
 
       {/* Save / Reset Action Bar */}

@@ -34,6 +34,7 @@ declare module 'obsidian' {
     getLeavesOfType(viewType: string): WorkspaceLeaf[];
     getRightLeaf(split: boolean): WorkspaceLeaf | null;
     revealLeaf(leaf: WorkspaceLeaf): void;
+    onLayoutReady(callback: () => any): void;
     on(name: string, callback: (...args: any[]) => any): EventRef;
     trigger(name: string, ...data: any[]): void;
   }

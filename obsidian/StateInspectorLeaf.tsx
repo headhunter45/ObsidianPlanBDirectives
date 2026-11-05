@@ -42,9 +42,6 @@ export class StateInspectorLeaf extends ItemView {
     this.root.render(
       <StateInspectorDock
         isOpen={true}
-        onClose={() => {
-          this.leaf.detach();
-        }}
         defaultState={defaultState}
         liveState={liveState}
         onChangeLiveState={(nextState) => {
