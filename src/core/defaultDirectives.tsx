@@ -2,14 +2,19 @@ import React from 'react';
 import { DirectiveContext, DirectiveRegistry } from './types';
 import { isEnumVariable, resolveScalarValue } from './stateParser';
 import {
+  resolveCommonStyleAttrs,
   resolveStyledTag,
   extractRenderableChildren,
   renderColorDirective,
-  renderBgColorDirective,
+  renderBackgroundDirective,
   renderBorderDirective,
   renderCommentDirective,
   renderTodoDirective,
 } from './stylingDirectives';
+
+function optionalStyle(style: React.CSSProperties): React.CSSProperties | undefined {
+  return Object.keys(style).length > 0 ? style : undefined;
+}
 
 export function createDefaultDirectives(): DirectiveRegistry {
   return {
@@ -17,38 +22,48 @@ export function createDefaultDirectives(): DirectiveRegistry {
       const show = ctx.evaluateCondition(ctx.attrs);
       if (!show) return null;
 
+      const style = optionalStyle(resolveCommonStyleAttrs(ctx.attrs));
       const isInline =
         (ctx.node && (ctx.node.type === 'textDirective' || ctx.node.type === 'leafDirective')) ||
         ctx.kind === 'text' ||
         ctx.kind === 'leaf';
       if (isInline) {
-        return <span>{ctx.children || ctx.label || null}</span>;
+        return <span style={style}>{ctx.children || ctx.label || null}</span>;
       }
 
       const { tag: Tag, unwrapSingleParagraph } = resolveStyledTag(ctx);
       const content = extractRenderableChildren(ctx, unwrapSingleParagraph);
-      return <Tag dir={Tag === 'p' ? 'auto' : undefined}>{content}</Tag>;
+      return (
+        <Tag dir={Tag === 'p' ? 'auto' : undefined} style={style}>
+          {content}
+        </Tag>
+      );
     },
 
     unless: (ctx: DirectiveContext) => {
       const show = !ctx.evaluateCondition(ctx.attrs);
       if (!show) return null;
 
+      const style = optionalStyle(resolveCommonStyleAttrs(ctx.attrs));
       const isInline =
         (ctx.node && (ctx.node.type === 'textDirective' || ctx.node.type === 'leafDirective')) ||
         ctx.kind === 'text' ||
         ctx.kind === 'leaf';
       if (isInline) {
-        return <span>{ctx.children || ctx.label || null}</span>;
+        return <span style={style}>{ctx.children || ctx.label || null}</span>;
       }
 
       const { tag: Tag, unwrapSingleParagraph } = resolveStyledTag(ctx);
       const content = extractRenderableChildren(ctx, unwrapSingleParagraph);
-      return <Tag dir={Tag === 'p' ? 'auto' : undefined}>{content}</Tag>;
+      return (
+        <Tag dir={Tag === 'p' ? 'auto' : undefined} style={style}>
+          {content}
+        </Tag>
+      );
     },
 
     color: renderColorDirective,
-    bgColor: renderBgColorDirective,
+    background: renderBackgroundDirective,
     border: renderBorderDirective,
     comment: renderCommentDirective,
     todo: renderTodoDirective,
@@ -67,8 +82,9 @@ export function createDefaultDirectives(): DirectiveRegistry {
         }
       }
 
+      const style = optionalStyle(resolveCommonStyleAttrs(ctx.attrs));
       return (
-        <span className="cd-var-pill">
+        <span className="cd-var-pill" style={style}>
           {String(val !== undefined && val !== null ? val : '')}
         </span>
       );
@@ -78,9 +94,13 @@ export function createDefaultDirectives(): DirectiveRegistry {
       const key = ctx.label || ctx.attrs.name || ctx.attrs.flag || '';
       const raw = ctx.state.variables?.[key];
       const active = Boolean(resolveScalarValue(raw as any));
+      const style = optionalStyle(resolveCommonStyleAttrs(ctx.attrs));
 
       return (
-        <span className={`cd-flag-pill ${active ? 'cd-flag-pill--true' : 'cd-flag-pill--false'}`}>
+        <span
+          className={`cd-flag-pill ${active ? 'cd-flag-pill--true' : 'cd-flag-pill--false'}`}
+          style={style}
+        >
           <span>{key}</span>
           <strong>{active ? 'TRUE' : 'FALSE'}</strong>
         </span>
@@ -88,12 +108,19 @@ export function createDefaultDirectives(): DirectiveRegistry {
     },
 
     badge: (ctx: DirectiveContext) => {
-      const variant = ctx.attrs.variant || ctx.attrs.color || 'info';
+      // badge ignores color, background, border, and radius
+      const variant = ctx.attrs.variant || 'info';
       const allowed = new Set(['success', 'danger', 'warning', 'info', 'purple']);
       const mod = allowed.has(variant) ? variant : 'info';
+      const style = optionalStyle(
+        resolveCommonStyleAttrs(ctx.attrs, {
+          allowColorAndBackground: false,
+          allowBorderAndRadius: false,
+        })
+      );
 
       return (
-        <span className={`cd-badge cd-badge--${mod}`}>
+        <span className={`cd-badge cd-badge--${mod}`} style={style}>
           {ctx.label || ctx.attrs.text || ctx.children || 'Badge'}
         </span>
       );
@@ -103,17 +130,71 @@ export function createDefaultDirectives(): DirectiveRegistry {
       const type = ctx.attrs.type || 'info';
       const allowed = new Set(['info', 'warning', 'danger', 'success']);
       const mod = allowed.has(type) ? type : 'info';
+      const style = optionalStyle(resolveCommonStyleAttrs(ctx.attrs));
 
-      if (!ctx.label) {
-        const { tag: Tag, unwrapSingleParagraph } = resolveStyledTag(ctx);
-        const content = extractRenderableChildren(ctx, unwrapSingleParagraph);
-        return <Tag className={`cd-callout cd-callout--${mod}`}>{content}</Tag>;
+      const hasChildNodes = Boolean(ctx.rawChildren && ctx.rawChildren.length > 0);
+      const attrLabel = ctx.attrs.label ?? ctx.attrs.title;
+      const attrBody = ctx.attrs.children ?? ctx.attrs.text;
+
+      if (ctx.kind === 'container') {
+        const title = attrLabel ?? ctx.label;
+        if (!title) {
+          const { tag: Tag, unwrapSingleParagraph } = resolveStyledTag(ctx);
+          const content = hasChildNodes
+            ? extractRenderableChildren(ctx, unwrapSingleParagraph)
+            : attrBody;
+          return (
+            <Tag className={`cd-callout cd-callout--${mod}`} style={style}>
+              {content}
+            </Tag>
+          );
+        }
+
+        const body = hasChildNodes ? ctx.children : attrBody;
+        return (
+          <div className={`cd-callout cd-callout--${mod}`} style={style}>
+            <div className="cd-callout-title">{title}</div>
+            {body !== undefined && body !== null && <div>{body}</div>}
+          </div>
+        );
+      }
+
+      // Inline (`:callout`) or leaf (`::callout`)
+      let title: string | undefined;
+      let body: React.ReactNode;
+
+      if (attrLabel !== undefined) {
+        title = attrLabel;
+        body = hasChildNodes ? ctx.children : attrBody;
+      } else if (attrBody !== undefined) {
+        title = hasChildNodes ? ctx.label : undefined;
+        body = attrBody;
+      } else {
+        title = undefined;
+        body = hasChildNodes ? ctx.children : ctx.label;
+      }
+
+      if (ctx.kind === 'text') {
+        return (
+          <span className={`cd-callout cd-callout--${mod}`} style={style}>
+            {title && <span className="cd-callout-title">{title}</span>}
+            {body !== undefined && body !== null && <span>{body}</span>}
+          </span>
+        );
+      }
+
+      if (!title) {
+        return (
+          <p className={`cd-callout cd-callout--${mod}`} style={style}>
+            {body}
+          </p>
+        );
       }
 
       return (
-        <div className={`cd-callout cd-callout--${mod}`}>
-          {ctx.label && <div className="cd-callout-title">{ctx.label}</div>}
-          <div>{ctx.children}</div>
+        <div className={`cd-callout cd-callout--${mod}`} style={style}>
+          <div className="cd-callout-title">{title}</div>
+          {body !== undefined && body !== null && <div>{body}</div>}
         </div>
       );
     },
@@ -121,9 +202,10 @@ export function createDefaultDirectives(): DirectiveRegistry {
     dialogue: (ctx: DirectiveContext) => {
       const speaker = ctx.attrs.speaker || ctx.label || 'Speaker';
       const mood = ctx.attrs.mood;
+      const style = optionalStyle(resolveCommonStyleAttrs(ctx.attrs));
 
       return (
-        <div className="cd-dialogue">
+        <div className="cd-dialogue" style={style}>
           <div className="cd-dialogue-header">
             <span className="cd-dialogue-speaker">{speaker}</span>
             {mood && <span className="cd-dialogue-mood">{mood}</span>}
@@ -136,6 +218,7 @@ export function createDefaultDirectives(): DirectiveRegistry {
     choice: (ctx: DirectiveContext) => {
       const flagKey = ctx.attrs.flag || ctx.attrs.var;
       const buttonLabel = ctx.attrs.label || ctx.label || 'Persist Live State to Default';
+      const style = optionalStyle(resolveCommonStyleAttrs(ctx.attrs));
 
       const handleClick = () => {
         ctx.updateState((oldDefault, liveState) => {
@@ -158,7 +241,7 @@ export function createDefaultDirectives(): DirectiveRegistry {
       };
 
       return (
-        <div className="cd-choice">
+        <div className="cd-choice" style={style}>
           <div>{ctx.children}</div>
           <div>
             <button type="button" onClick={handleClick} className="cd-btn cd-btn--primary">
@@ -172,7 +255,7 @@ export function createDefaultDirectives(): DirectiveRegistry {
 }
 
 export const DEFAULT_DIRECTIVES_SOURCE = `// Custom Directives Registry & Helpers
-// Built-in directives (if, unless, color, bgColor, border, var, flag, badge, callout, dialogue, choice)
+// Built-in directives (if, unless, color, background, border, comment, todo, var, flag, badge, callout, dialogue, choice)
 // are provided automatically by the shared core engine.
 // Any directives exported below are merged on top of the built-in directives.
 //

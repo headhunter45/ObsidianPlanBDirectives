@@ -16,9 +16,6 @@ const PHRASING_NODE_TYPES = new Set([
   'textDirective',
 ]);
 
-const BORDER_STYLE_KEYWORD_REGEX =
-  /\b(solid|dashed|dotted|double|groove|ridge|inset|outset|none|hidden)\b/i;
-
 /**
  * Escapes a CSS property value string by stripping characters that could break
  * out of a CSS declaration or HTML style attribute.
@@ -41,8 +38,67 @@ export function validateHexColor(rawHex: string): string | null {
   return trimmed.startsWith('#') ? trimmed : `#${trimmed}`;
 }
 
+export interface CommonStyleOptions {
+  allowColorAndBackground?: boolean;
+  allowBorderAndRadius?: boolean;
+  allowPaddingAndMargin?: boolean;
+}
+
 /**
- * Resolves the color or CSS value from directive attributes (hex, name, css, color, border).
+ * Resolves raw CSS layout and color attributes (`border`, `radius` -> `border-radius`,
+ * `padding`, `margin`, `color`, `background`) according to the directive's allowed options.
+ */
+export function resolveCommonStyleAttrs(
+  attrs: Record<string, string> | undefined,
+  options: CommonStyleOptions = {}
+): React.CSSProperties {
+  if (!attrs) return {};
+  const {
+    allowColorAndBackground = true,
+    allowBorderAndRadius = true,
+    allowPaddingAndMargin = true,
+  } = options;
+
+  const style: React.CSSProperties = {};
+
+  if (allowColorAndBackground) {
+    if (attrs.color !== undefined) {
+      const val = escapeCssValue(attrs.color);
+      if (val) style.color = val;
+    }
+    if (attrs.background !== undefined) {
+      const val = escapeCssValue(attrs.background);
+      if (val) style.background = val;
+    }
+  }
+
+  if (allowBorderAndRadius) {
+    if (attrs.border !== undefined) {
+      const val = escapeCssValue(attrs.border);
+      if (val) style.border = val;
+    }
+    if (attrs.radius !== undefined) {
+      const val = escapeCssValue(attrs.radius);
+      if (val) style.borderRadius = val;
+    }
+  }
+
+  if (allowPaddingAndMargin) {
+    if (attrs.padding !== undefined) {
+      const val = escapeCssValue(attrs.padding);
+      if (val) style.padding = val;
+    }
+    if (attrs.margin !== undefined) {
+      const val = escapeCssValue(attrs.margin);
+      if (val) style.margin = val;
+    }
+  }
+
+  return style;
+}
+
+/**
+ * Resolves the color or CSS value from `:color` directive attributes (`hex`, `name`, `css`, `color`).
  * Logs a repeatable warning if hex is invalid and returns undefined.
  */
 export function resolveStyleParam(
@@ -63,7 +119,7 @@ export function resolveStyleParam(
     return { value: normalized, fromHex: true };
   }
 
-  const rawCss = attrs.css ?? attrs.color ?? attrs.name ?? attrs.border;
+  const rawCss = attrs.css ?? attrs.color ?? attrs.name;
   if (rawCss !== undefined) {
     const escaped = escapeCssValue(rawCss);
     if (!escaped) {
@@ -74,6 +130,57 @@ export function resolveStyleParam(
       return {};
     }
     return { value: escaped, fromHex: false };
+  }
+
+  return {};
+}
+
+/**
+ * Resolves `:background` directive attributes:
+ * - `hex` and `name` map to `backgroundColor` (`background-color`)
+ * - `css` and `background` map to `background` (`background`)
+ */
+export function resolveBackgroundParam(
+  directiveName: string,
+  attrs: Record<string, string> | undefined
+): { property?: 'backgroundColor' | 'background'; value?: string } {
+  if (!attrs) return {};
+
+  if (attrs.hex !== undefined) {
+    const normalized = validateHexColor(attrs.hex);
+    if (!normalized) {
+      logCompilerNotice(
+        'Style Warning',
+        `Directive :${directiveName} received invalid hex value "${attrs.hex}". Expected 3, 4, 6, or 8 hex digits. Style was omitted.`
+      );
+      return {};
+    }
+    return { property: 'backgroundColor', value: normalized };
+  }
+
+  if (attrs.name !== undefined) {
+    const escaped = escapeCssValue(attrs.name);
+    if (!escaped) {
+      logCompilerNotice(
+        'Style Warning',
+        `Directive :${directiveName} received an empty name value after escaping.`
+      );
+      return {};
+    }
+    return { property: 'backgroundColor', value: escaped };
+  }
+
+  const rawCss = attrs.css ?? attrs.background;
+  if (rawCss !== undefined) {
+    const escaped = escapeCssValue(rawCss);
+    if (!escaped) {
+      logCompilerNotice(
+        'Style Warning',
+        `Directive :${directiveName} received an empty css value after escaping.`
+      );
+      return {};
+    }
+    return { property: 'background', value: escaped };
   }
 
   return {};
@@ -180,97 +287,129 @@ export function renderColorDirective(ctx: DirectiveContext): React.ReactNode {
   const { value } = resolveStyleParam(ctx.name || 'color', ctx.attrs);
   const { tag: Tag, unwrapSingleParagraph } = resolveStyledTag(ctx);
   const content = extractRenderableChildren(ctx, unwrapSingleParagraph);
-  const style: React.CSSProperties | undefined = value ? { color: value } : undefined;
+  const style: React.CSSProperties = {
+    ...resolveCommonStyleAttrs(ctx.attrs),
+  };
+  if (value) {
+    style.color = value;
+  }
 
   return (
-    <Tag dir={Tag === 'p' ? 'auto' : undefined} style={style}>
+    <Tag
+      dir={Tag === 'p' ? 'auto' : undefined}
+      style={Object.keys(style).length > 0 ? style : undefined}
+    >
       {content}
     </Tag>
   );
 }
 
-export function renderBgColorDirective(ctx: DirectiveContext): React.ReactNode {
-  const { value } = resolveStyleParam(ctx.name || 'bgColor', ctx.attrs);
+export function renderBackgroundDirective(ctx: DirectiveContext): React.ReactNode {
+  const { property, value } = resolveBackgroundParam(ctx.name || 'background', ctx.attrs);
   const { tag: Tag, unwrapSingleParagraph } = resolveStyledTag(ctx);
   const content = extractRenderableChildren(ctx, unwrapSingleParagraph);
-  const style: React.CSSProperties | undefined = value
-    ? {
-        backgroundColor: value,
-        padding: Tag === 'span' ? '0.1rem 0.35rem' : '0.5rem 0.75rem',
-        borderRadius: '0.25rem',
-      }
-    : undefined;
+
+  const common = resolveCommonStyleAttrs(ctx.attrs);
+  const style: React.CSSProperties = {};
+
+  if (property && value) {
+    style[property] = value;
+    style.padding = Tag === 'span' ? '0.1rem 0.35rem' : '0.5rem 0.75rem';
+    style.borderRadius = '0.25rem';
+  }
+
+  Object.assign(style, common);
+  if (property === 'backgroundColor' && value) {
+    style.backgroundColor = value;
+  } else if (property === 'background' && value) {
+    style.background = value;
+  }
 
   return (
-    <Tag dir={Tag === 'p' ? 'auto' : undefined} style={style}>
+    <Tag
+      dir={Tag === 'p' ? 'auto' : undefined}
+      style={Object.keys(style).length > 0 ? style : undefined}
+    >
       {content}
     </Tag>
   );
+}
+
+export const renderBgColorDirective = renderBackgroundDirective;
+
+export function resolveBorderAttrs(attrs: Record<string, string> | undefined): {
+  css?: string;
+  radius?: string;
+  padding?: string;
+  margin?: string;
+  color?: string;
+  background?: string;
+} {
+  if (!attrs) return {};
+  const rawCss =
+    attrs.css !== undefined
+      ? escapeCssValue(attrs.css)
+      : attrs.border !== undefined
+      ? escapeCssValue(attrs.border)
+      : '';
+  const rawRadius = attrs.radius !== undefined ? escapeCssValue(attrs.radius) : '';
+  const rawPadding = attrs.padding !== undefined ? escapeCssValue(attrs.padding) : '';
+  const rawMargin = attrs.margin !== undefined ? escapeCssValue(attrs.margin) : '';
+  const rawColor = attrs.color !== undefined ? escapeCssValue(attrs.color) : '';
+  const rawBackground = attrs.background !== undefined ? escapeCssValue(attrs.background) : '';
+
+  return {
+    css: rawCss || undefined,
+    radius: rawRadius || undefined,
+    padding: rawPadding || undefined,
+    margin: rawMargin || undefined,
+    color: rawColor || undefined,
+    background: rawBackground || undefined,
+  };
 }
 
 export function renderBorderDirective(ctx: DirectiveContext): React.ReactNode {
-  const { value } = resolveStyleParam(ctx.name || 'border', ctx.attrs);
+  const { css } = resolveBorderAttrs(ctx.attrs);
   const { tag: Tag, unwrapSingleParagraph } = resolveStyledTag(ctx);
   const content = extractRenderableChildren(ctx, unwrapSingleParagraph);
 
-  let borderValue: string | undefined;
-  if (value) {
-    borderValue = BORDER_STYLE_KEYWORD_REGEX.test(value) ? value : `1px solid ${value}`;
-  }
-
-  const style: React.CSSProperties | undefined = borderValue
-    ? {
-        border: borderValue,
-        padding: Tag === 'span' ? '0.1rem 0.35rem' : '0.5rem 0.75rem',
-        borderRadius: '0.25rem',
-      }
-    : undefined;
+  const style: React.CSSProperties = {
+    ...resolveCommonStyleAttrs(ctx.attrs),
+  };
+  if (css) style.border = css;
 
   return (
-    <Tag dir={Tag === 'p' ? 'auto' : undefined} style={style}>
+    <Tag
+      dir={Tag === 'p' ? 'auto' : undefined}
+      style={Object.keys(style).length > 0 ? style : undefined}
+    >
       {content}
     </Tag>
   );
 }
 
-function sanitizeOptionalColor(raw: string | undefined): string | undefined {
-  if (raw === undefined || raw === null) return undefined;
-  const trimmed = String(raw).trim();
-  if (!trimmed) return undefined;
-  if (trimmed.startsWith('#')) {
-    return validateHexColor(trimmed) ?? undefined;
-  }
-  const escaped = escapeCssValue(trimmed);
-  return escaped || undefined;
-}
-
 export function resolveAnnotationAttrs(attrs: Record<string, string> | undefined): {
-  color?: string;
-  bgColor?: string;
   message?: string;
 } {
   if (!attrs) return {};
-  const color = sanitizeOptionalColor(attrs.color);
-  const bgColor = sanitizeOptionalColor(
-    attrs.bgColor ?? attrs.bgcolor ?? attrs['background-color']
-  );
   const rawMsg = attrs.message ?? attrs.comment ?? attrs.note;
   const message =
     rawMsg !== undefined && String(rawMsg).trim() !== ''
       ? String(rawMsg).trim()
       : undefined;
 
-  return { color, bgColor, message };
+  return { message };
 }
 
 export function renderCommentDirective(ctx: DirectiveContext): React.ReactNode {
-  const { color, bgColor, message } = resolveAnnotationAttrs(ctx.attrs);
+  const { message } = resolveAnnotationAttrs(ctx.attrs);
   const { tag: Tag, unwrapSingleParagraph } = resolveSpanPreferredTag(ctx);
   const content = extractRenderableChildren(ctx, unwrapSingleParagraph);
 
-  const style: React.CSSProperties = {};
-  if (color) style.color = color;
-  if (bgColor) style.backgroundColor = bgColor;
+  // comment ignores color and background
+  const style = resolveCommonStyleAttrs(ctx.attrs, {
+    allowColorAndBackground: false,
+  });
 
   return (
     <Tag
@@ -290,13 +429,14 @@ export function renderCommentDirective(ctx: DirectiveContext): React.ReactNode {
 }
 
 export function renderTodoDirective(ctx: DirectiveContext): React.ReactNode {
-  const { color, bgColor, message } = resolveAnnotationAttrs(ctx.attrs);
+  const { message } = resolveAnnotationAttrs(ctx.attrs);
   const { tag: Tag, unwrapSingleParagraph } = resolveSpanPreferredTag(ctx);
   const content = extractRenderableChildren(ctx, unwrapSingleParagraph);
 
-  const style: React.CSSProperties = {};
-  if (color) style.color = color;
-  if (bgColor) style.backgroundColor = bgColor;
+  // todo ignores color and background
+  const style = resolveCommonStyleAttrs(ctx.attrs, {
+    allowColorAndBackground: false,
+  });
 
   return (
     <Tag

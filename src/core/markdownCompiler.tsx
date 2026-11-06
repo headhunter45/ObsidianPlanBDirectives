@@ -534,14 +534,23 @@ export function compileMarkdownWithDirectives(
           const attrs = node.attributes || {};
 
           let label: string | undefined;
-          if (kind !== 'container' && node.children && node.children.length > 0) {
-            label = node.children
+          let bodyNodes: any[] = node.children || [];
+
+          if (kind === 'container' && bodyNodes.length > 0 && bodyNodes[0]?.data?.directiveLabel) {
+            const labelNode = bodyNodes[0];
+            label = (labelNode.children || [])
+              .filter((c: any) => c.type === 'text')
+              .map((c: any) => c.value)
+              .join('');
+            bodyNodes = bodyNodes.slice(1);
+          } else if (kind !== 'container' && bodyNodes.length > 0) {
+            label = bodyNodes
               .filter((c: any) => c.type === 'text')
               .map((c: any) => c.value)
               .join('');
           }
 
-          const renderedChildren = node.children?.map((child: any, idx: number) =>
+          const renderedChildren = bodyNodes.map((child: any, idx: number) =>
             renderNode(child, idx)
           );
 
@@ -554,7 +563,7 @@ export function compileMarkdownWithDirectives(
             state: activeState,
             frontmatter,
             children: renderedChildren,
-            rawChildren: node.children,
+            rawChildren: bodyNodes,
             evaluateCondition: evalCond,
             evaluateExpression: evalExpr,
             updateState,
@@ -631,9 +640,25 @@ export function parseContainerFenceLine(
   name: string,
   rawAttributes: string
 ): { validSyntax: boolean; attributes: Record<string, string> } {
-  const trimmed = rawAttributes.trim();
+  let trimmed = rawAttributes.trim();
   if (!trimmed) {
     return { validSyntax: true, attributes: {} };
+  }
+
+  let bracketLabel: string | undefined;
+  if (trimmed.startsWith('[')) {
+    const closeIdx = trimmed.indexOf(']');
+    if (closeIdx === -1) {
+      return { validSyntax: false, attributes: {} };
+    }
+    bracketLabel = trimmed.slice(1, closeIdx);
+    trimmed = trimmed.slice(closeIdx + 1).trim();
+    if (!trimmed) {
+      return {
+        validSyntax: true,
+        attributes: bracketLabel ? { label: bracketLabel } : {},
+      };
+    }
   }
 
   // Must be `{...}` with balanced braces
@@ -649,9 +674,13 @@ export function parseContainerFenceLine(
     const mdast = processor.runSync(processor.parse(testDoc)) as any;
     const first = mdast?.children?.[0];
     if (first && first.type === 'containerDirective' && first.name === name) {
+      const parsedAttrs: Record<string, string> = { ...(first.attributes || {}) };
+      if (bracketLabel && parsedAttrs.label === undefined) {
+        parsedAttrs.label = bracketLabel;
+      }
       return {
         validSyntax: true,
-        attributes: first.attributes || {},
+        attributes: parsedAttrs,
       };
     }
     return { validSyntax: false, attributes: {} };

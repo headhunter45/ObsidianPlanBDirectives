@@ -5,6 +5,45 @@ import {
   DocumentState,
   ScalarValue,
 } from '../src/core/types';
+
+// Polyfills for older Qt QJSEngine environments
+if (typeof String.prototype.trimEnd !== 'function') {
+  String.prototype.trimEnd = function () {
+    return this.replace(/\s+$/, '');
+  };
+}
+if (typeof String.prototype.trimStart !== 'function') {
+  String.prototype.trimStart = function () {
+    return this.replace(/^\s+/, '');
+  };
+}
+if (typeof Object.entries !== 'function') {
+  Object.entries = function (obj: any): [string, any][] {
+    if (obj === null || obj === undefined) return [];
+    const out: [string, any][] = [];
+    for (const k of Object.keys(obj)) {
+      out.push([k, obj[k]]);
+    }
+    return out;
+  };
+}
+if (typeof Object.values !== 'function') {
+  Object.values = function (obj: any): any[] {
+    if (obj === null || obj === undefined) return [];
+    return Object.keys(obj).map((k) => obj[k]);
+  };
+}
+if (typeof Object.getOwnPropertyDescriptors !== 'function') {
+  Object.getOwnPropertyDescriptors = function (obj: any): any {
+    if (obj === null || obj === undefined) return {};
+    const out: Record<string, any> = {};
+    for (const k of Object.getOwnPropertyNames(obj)) {
+      const desc = Object.getOwnPropertyDescriptor(obj, k);
+      if (desc !== undefined) out[k] = desc;
+    }
+    return out;
+  };
+}
 import {
   cloneDocumentState,
   extractStateFromFrontmatter,
@@ -53,9 +92,6 @@ interface ContainerAnalysisResult {
 const HEX_COLOR_REGEX =
   /^#?(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
 
-const BORDER_STYLE_KEYWORD_REGEX =
-  /\b(solid|dashed|dotted|double|groove|ridge|inset|outset|none|hidden)\b/i;
-
 export function escapeHtml(raw: string): string {
   return String(raw)
     .replace(/&/g, '&amp;')
@@ -79,6 +115,61 @@ export function validateHexColor(rawHex: string): string | null {
   return trimmed.startsWith('#') ? trimmed : `#${trimmed}`;
 }
 
+export interface CommonStyleOptions {
+  allowColorAndBackground?: boolean;
+  allowBorderAndRadius?: boolean;
+  allowPaddingAndMargin?: boolean;
+}
+
+export function resolveCommonStyleDeclarations(
+  attrs: Record<string, string> | undefined,
+  options: CommonStyleOptions = {}
+): string[] {
+  if (!attrs) return [];
+  const {
+    allowColorAndBackground = true,
+    allowBorderAndRadius = true,
+    allowPaddingAndMargin = true,
+  } = options;
+
+  const decls: string[] = [];
+
+  if (allowColorAndBackground) {
+    if (attrs.color !== undefined) {
+      const val = escapeCssValue(attrs.color);
+      if (val) decls.push(`color: ${val}`);
+    }
+    if (attrs.background !== undefined) {
+      const val = escapeCssValue(attrs.background);
+      if (val) decls.push(`background: ${val}`);
+    }
+  }
+
+  if (allowBorderAndRadius) {
+    if (attrs.border !== undefined) {
+      const val = escapeCssValue(attrs.border);
+      if (val) decls.push(`border: ${val}`);
+    }
+    if (attrs.radius !== undefined) {
+      const val = escapeCssValue(attrs.radius);
+      if (val) decls.push(`border-radius: ${val}`);
+    }
+  }
+
+  if (allowPaddingAndMargin) {
+    if (attrs.padding !== undefined) {
+      const val = escapeCssValue(attrs.padding);
+      if (val) decls.push(`padding: ${val}`);
+    }
+    if (attrs.margin !== undefined) {
+      const val = escapeCssValue(attrs.margin);
+      if (val) decls.push(`margin: ${val}`);
+    }
+  }
+
+  return decls;
+}
+
 export function resolveStyleParam(
   _directiveName: string,
   attrs: Record<string, string>
@@ -93,7 +184,7 @@ export function resolveStyleParam(
     return { value: normalized, fromHex: true };
   }
 
-  const rawCss = attrs.css ?? attrs.color ?? attrs.name ?? attrs.border;
+  const rawCss = attrs.css ?? attrs.color ?? attrs.name;
   if (rawCss !== undefined) {
     const escaped = escapeCssValue(rawCss);
     if (!escaped) {
@@ -105,34 +196,70 @@ export function resolveStyleParam(
   return {};
 }
 
-function sanitizeOptionalColor(raw: string | undefined): string | undefined {
-  if (raw === undefined || raw === null) return undefined;
-  const trimmed = String(raw).trim();
-  if (!trimmed) return undefined;
-  if (trimmed.startsWith('#')) {
-    return validateHexColor(trimmed) ?? undefined;
+export function resolveBackgroundParam(
+  _directiveName: string,
+  attrs: Record<string, string> | undefined
+): { property?: 'background-color' | 'background'; value?: string } {
+  if (!attrs) return {};
+
+  if (attrs.hex !== undefined) {
+    const normalized = validateHexColor(attrs.hex);
+    if (!normalized) {
+      return {};
+    }
+    return { property: 'background-color', value: normalized };
   }
-  const escaped = escapeCssValue(trimmed);
-  return escaped || undefined;
+
+  if (attrs.name !== undefined) {
+    const escaped = escapeCssValue(attrs.name);
+    if (!escaped) {
+      return {};
+    }
+    return { property: 'background-color', value: escaped };
+  }
+
+  const rawCss = attrs.css ?? attrs.background;
+  if (rawCss !== undefined) {
+    const escaped = escapeCssValue(rawCss);
+    if (!escaped) {
+      return {};
+    }
+    return { property: 'background', value: escaped };
+  }
+
+  return {};
 }
 
 export function resolveAnnotationAttrs(attrs: Record<string, string> | undefined): {
-  color?: string;
-  bgColor?: string;
   message?: string;
 } {
   if (!attrs) return {};
-  const color = sanitizeOptionalColor(attrs.color);
-  const bgColor = sanitizeOptionalColor(
-    attrs.bgColor ?? attrs.bgcolor ?? attrs['background-color']
-  );
   const rawMsg = attrs.message ?? attrs.comment ?? attrs.note;
   const message =
     rawMsg !== undefined && String(rawMsg).trim() !== ''
       ? String(rawMsg).trim()
       : undefined;
 
-  return { color, bgColor, message };
+  return { message };
+}
+
+export function resolveBorderAttrs(attrs: Record<string, string> | undefined): {
+  css?: string;
+  radius?: string;
+} {
+  if (!attrs) return {};
+  const rawCss =
+    attrs.css !== undefined
+      ? escapeCssValue(attrs.css)
+      : attrs.border !== undefined
+      ? escapeCssValue(attrs.border)
+      : '';
+  const rawRadius = attrs.radius !== undefined ? escapeCssValue(attrs.radius) : '';
+
+  return {
+    css: rawCss || undefined,
+    radius: rawRadius || undefined,
+  };
 }
 
 /**
@@ -419,6 +546,18 @@ function styleObjectToString(styleObj: Record<string, any> | string | undefined)
   return parts.join('; ');
 }
 
+function flattenChildrenArray(items: any[], out: any[] = []): any[] {
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    if (Array.isArray(item)) {
+      flattenChildrenArray(item, out);
+    } else {
+      out.push(item);
+    }
+  }
+  return out;
+}
+
 /**
  * Lightweight React.createElement shim so custom directive files written for Obsidian
  * or the Web Playground work unmodified in QOwnNotes.
@@ -428,8 +567,7 @@ function createReactShimElement(
   props: Record<string, any> | null,
   ...children: any[]
 ): string {
-  const flatChildren = children
-    .flat(Infinity)
+  const flatChildren = flattenChildrenArray(children)
     .filter((c) => c !== null && c !== undefined && c !== false)
     .map((c) => String(c))
     .join('');
@@ -570,10 +708,17 @@ function evaluateSingleDirective(
       if (!show) {
         return '';
       }
+      const commonDecls = resolveCommonStyleDeclarations(attrs);
       if (kind === 'container') {
+        if (commonDecls.length > 0) {
+          const tag = innerContent.includes('\n\n') ? 'div' : 'p';
+          return `<${tag} style="${escapeHtml(commonDecls.join('; '))};">${innerContent}</${tag}>`;
+        }
         return innerContent;
       }
-      return `<span>${innerContent}</span>`;
+      const styleAttr =
+        commonDecls.length > 0 ? ` style="${escapeHtml(commonDecls.join('; '))};"` : '';
+      return `<span${styleAttr}>${innerContent}</span>`;
     }
 
     case 'var': {
@@ -585,12 +730,16 @@ function evaluateSingleDirective(
         const rawVar = state.variables?.[target];
         if (rawVar !== undefined) {
           val = resolveScalarValue(rawVar);
+        } else if (frontmatter && target in frontmatter) {
+          val = resolveScalarValue(frontmatter[target]);
         } else {
           val = evalExpr(target);
         }
       }
       const text = escapeHtml(String(val !== undefined && val !== null ? val : ''));
-      return `<span class="cd-var-pill" style="background-color: #1e293b; color: #38bdf8; font-family: monospace; font-weight: bold; padding: 1px 4px;">${text}</span>`;
+      const styles = resolveCommonStyleDeclarations(attrs);
+      const styleAttr = styles.length > 0 ? ` style="${escapeHtml(styles.join('; '))};"` : '';
+      return `<span class="cd-var-pill"${styleAttr}>${text}</span>`;
     }
 
     case 'flag': {
@@ -599,7 +748,15 @@ function evaluateSingleDirective(
       const active = Boolean(resolveScalarValue(raw as any));
       const bg = active ? '#064e3b' : '#1e293b';
       const fg = active ? '#34d399' : '#94a3b8';
-      return `<span class="cd-flag-pill" style="background-color: ${bg}; color: ${fg}; font-family: monospace; font-size: small; padding: 1px 5px;">${escapeHtml(
+      const styles = [
+        `background-color: ${bg}`,
+        `color: ${fg}`,
+        'font-family: monospace',
+        'font-size: small',
+        'padding: 1px 5px',
+        ...resolveCommonStyleDeclarations(attrs),
+      ];
+      return `<span class="cd-flag-pill" style="${escapeHtml(styles.join('; '))};">${escapeHtml(
         key
       )}: <strong>${active ? 'TRUE' : 'FALSE'}</strong></span>`;
     }
@@ -607,53 +764,74 @@ function evaluateSingleDirective(
     case 'color': {
       const { value } = resolveStyleParam('color', attrs);
       const tag = kind === 'container' ? (innerContent.includes('\n\n') ? 'div' : 'p') : 'span';
-      const styleAttr = value ? ` style="color: ${escapeHtml(value)};"` : '';
+      const styles = resolveCommonStyleDeclarations(attrs);
+      if (value) {
+        styles.push(`color: ${value}`);
+      }
+      const styleAttr = styles.length > 0 ? ` style="${escapeHtml(styles.join('; '))};"` : '';
       return `<${tag}${styleAttr}>${innerContent}</${tag}>`;
     }
 
-    case 'bgColor': {
-      const { value } = resolveStyleParam('bgColor', attrs);
+    case 'background': {
+      const { property, value } = resolveBackgroundParam('background', attrs);
       const tag = kind === 'container' ? (innerContent.includes('\n\n') ? 'div' : 'p') : 'span';
       const pad = tag === 'span' ? '1px 5px' : '6px 10px';
-      const styleAttr = value
-        ? ` style="background-color: ${escapeHtml(value)}; padding: ${pad};"`
-        : '';
+      const styles: string[] = [];
+      if (property && value) {
+        styles.push(`${property}: ${value}`);
+        if (attrs.padding === undefined) styles.push(`padding: ${pad}`);
+      }
+      styles.push(...resolveCommonStyleDeclarations(attrs));
+      if (property && value) {
+        styles.push(`${property}: ${value}`);
+      }
+      const styleAttr = styles.length > 0 ? ` style="${escapeHtml(styles.join('; '))};"` : '';
       return `<${tag}${styleAttr}>${innerContent}</${tag}>`;
     }
 
     case 'border': {
-      const { value } = resolveStyleParam('border', attrs);
+      const { css } = resolveBorderAttrs(attrs);
       const tag = kind === 'container' ? (innerContent.includes('\n\n') ? 'div' : 'p') : 'span';
-      let borderValue: string | undefined;
-      if (value) {
-        borderValue = BORDER_STYLE_KEYWORD_REGEX.test(value) ? value : `1px solid ${value}`;
-      }
-      const pad = tag === 'span' ? '1px 5px' : '6px 10px';
-      const styleAttr = borderValue
-        ? ` style="border: ${escapeHtml(borderValue)}; padding: ${pad};"`
-        : '';
+      const styles = resolveCommonStyleDeclarations(attrs);
+      if (css) styles.push(`border: ${css}`);
+      const styleAttr = styles.length > 0 ? ` style="${escapeHtml(styles.join('; '))};"` : '';
       return `<${tag}${styleAttr}>${innerContent}</${tag}>`;
     }
 
     case 'comment': {
-      const { color, bgColor, message } = resolveAnnotationAttrs(attrs);
-      const tag =
-        kind === 'container' && innerContent.includes('\n\n')
-          ? 'div'
-          : kind === 'container'
-          ? 'p'
-          : 'span';
+      const { message } = resolveAnnotationAttrs(attrs);
+      const userDecls = resolveCommonStyleDeclarations(attrs, { allowColorAndBackground: false });
+      // comment ignores color and background
       const styles: string[] = [
-        `background-color: ${bgColor || '#fef3c7'}`,
+        'background-color: #fef3c7',
+        'color: #92400e',
         'border-bottom: 2px dashed #f59e0b',
         'padding: 1px 4px',
+        ...userDecls,
       ];
-      if (color) {
-        styles.push(`color: ${color}`);
-      } else if (!bgColor) {
-        styles.push('color: #92400e');
-      }
       const titleAttr = message ? ` title="${escapeHtml(message)}"` : '';
+      if (kind !== 'container') {
+        const bodySpan = `<span class="cd-comment-span" style="${escapeHtml(
+          styles.join('; ')
+        )};"${titleAttr}>${innerContent}</span>`;
+        if (!message) {
+          return bodySpan;
+        }
+        const chipStyles: string[] = [
+          'background-color: #fde68a',
+          'color: #78350f',
+          'border-bottom: 2px dashed #f59e0b',
+          'font-family: monospace',
+          'font-size: small',
+          'font-weight: bold',
+          'padding: 1px 4px',
+        ];
+        const chipSpan = `<span class="cd-comment-chip" title="${escapeHtml(
+          message
+        )}" style="${escapeHtml(chipStyles.join('; '))};">[${escapeHtml(message)}]</span>`;
+        return `${bodySpan}${chipSpan}`;
+      }
+      const tag = innerContent.includes('\n\n') ? 'div' : 'p';
       const chipHtml = message
         ? ` <span class="cd-comment-chip" title="${escapeHtml(
             message
@@ -663,28 +841,55 @@ function evaluateSingleDirective(
         : '';
       return `<${tag} class="cd-comment-span" style="${escapeHtml(
         styles.join('; ')
-      )}"${titleAttr}>${innerContent}${chipHtml}</${tag}>`;
+      )};"${titleAttr}>${innerContent}${chipHtml}</${tag}>`;
     }
 
     case 'todo': {
-      const { color, bgColor, message } = resolveAnnotationAttrs(attrs);
-      const tag =
-        kind === 'container' && innerContent.includes('\n\n')
-          ? 'div'
-          : kind === 'container'
-          ? 'p'
-          : 'span';
+      const { message } = resolveAnnotationAttrs(attrs);
+      const userDecls = resolveCommonStyleDeclarations(attrs, { allowColorAndBackground: false });
+      // todo ignores color and background
       const styles: string[] = [
-        `background-color: ${bgColor || '#ffe4e6'}`,
+        'background-color: #ffe4e6',
+        'color: #9f1239',
         'border-bottom: 2px solid #f43f5e',
         'padding: 1px 4px',
+        ...userDecls,
       ];
-      if (color) {
-        styles.push(`color: ${color}`);
-      } else if (!bgColor) {
-        styles.push('color: #9f1239');
-      }
       const titleAttr = message ? ` title="${escapeHtml(message)}"` : '';
+      if (kind !== 'container') {
+        const badgeStyles: string[] = [
+          'background-color: #e11d48',
+          'color: #ffffff',
+          'border-bottom: 2px solid #f43f5e',
+          'font-family: monospace',
+          'font-size: small',
+          'font-weight: bold',
+          'padding: 1px 4px',
+        ];
+        const badgeSpan = `<span class="cd-todo-badge" style="${escapeHtml(
+          badgeStyles.join('; ')
+        )};"${titleAttr}>TODO</span>`;
+        const bodySpan = `<span class="cd-todo-span" style="${escapeHtml(
+          styles.join('; ')
+        )};"${titleAttr}>${innerContent}</span>`;
+        if (!message) {
+          return `${badgeSpan}${bodySpan}`;
+        }
+        const chipStyles: string[] = [
+          'background-color: #fecdd3',
+          'color: #881337',
+          'border-bottom: 2px solid #f43f5e',
+          'font-family: monospace',
+          'font-size: small',
+          'font-weight: bold',
+          'padding: 1px 4px',
+        ];
+        const chipSpan = `<span class="cd-comment-chip cd-todo-chip" title="${escapeHtml(
+          message
+        )}" style="${escapeHtml(chipStyles.join('; '))};">[${escapeHtml(message)}]</span>`;
+        return `${badgeSpan}${bodySpan}${chipSpan}`;
+      }
+      const tag = innerContent.includes('\n\n') ? 'div' : 'p';
       const badgeHtml = `<span class="cd-todo-badge" style="background-color: #e11d48; color: #ffffff; font-family: monospace; font-size: small; font-weight: bold; padding: 0px 4px;">TODO</span> `;
       const chipHtml = message
         ? ` <span class="cd-comment-chip cd-todo-chip" title="${escapeHtml(
@@ -695,11 +900,12 @@ function evaluateSingleDirective(
         : '';
       return `<${tag} class="cd-todo-span" style="${escapeHtml(
         styles.join('; ')
-      )}"${titleAttr}>${badgeHtml}${innerContent}${chipHtml}</${tag}>`;
+      )};"${titleAttr}>${badgeHtml}${innerContent}${chipHtml}</${tag}>`;
     }
 
     case 'badge': {
-      const variant = attrs.variant || attrs.color || 'info';
+      // badge ignores color, background, border, and radius
+      const variant = attrs.variant || 'info';
       const palette: Record<string, { bg: string; fg: string }> = {
         success: { bg: '#064e3b', fg: '#34d399' },
         danger: { bg: '#881337', fg: '#fda4af' },
@@ -709,7 +915,19 @@ function evaluateSingleDirective(
       };
       const colors = palette[variant] || palette.info;
       const text = innerContent || escapeHtml(attrs.text || 'Badge');
-      return `<span class="cd-badge" style="background-color: ${colors.bg}; color: ${colors.fg}; font-family: monospace; font-size: small; font-weight: bold; padding: 1px 6px;">${text}</span>`;
+      const styles = [
+        `background-color: ${colors.bg}`,
+        `color: ${colors.fg}`,
+        'font-family: monospace',
+        'font-size: small',
+        'font-weight: bold',
+        'padding: 1px 6px',
+        ...resolveCommonStyleDeclarations(attrs, {
+          allowColorAndBackground: false,
+          allowBorderAndRadius: false,
+        }),
+      ];
+      return `<span class="cd-badge" style="${escapeHtml(styles.join('; '))};">${text}</span>`;
     }
 
     case 'callout': {
@@ -721,12 +939,85 @@ function evaluateSingleDirective(
         success: { border: '#10b981', bg: '#ecfdf5', title: '#047857' },
       };
       const theme = borderColors[type] || borderColors.info;
-      const titleHtml = label
+
+      const attrLabel = attrs.label ?? attrs.title;
+      const attrBody = attrs.children ?? attrs.text;
+
+      let resolvedTitle: string | undefined;
+      let resolvedBody: string;
+
+      if (kind === 'container') {
+        resolvedTitle = attrLabel ?? label;
+        resolvedBody = innerContent ? innerContent : attrBody ? escapeHtml(attrBody) : '';
+      } else if (attrLabel !== undefined) {
+        resolvedTitle = attrLabel;
+        resolvedBody = innerContent ? innerContent : attrBody ? escapeHtml(attrBody) : '';
+      } else if (attrBody !== undefined) {
+        resolvedTitle = label;
+        resolvedBody = escapeHtml(attrBody);
+      } else {
+        resolvedTitle = undefined;
+        resolvedBody = innerContent;
+      }
+
+      const commonDecls = resolveCommonStyleDeclarations(attrs);
+
+      if (kind === 'text') {
+        if (!resolvedTitle) {
+          const spanStyles = [
+            `border-left: 3px solid ${theme.border}`,
+            `background-color: ${theme.bg}`,
+            'padding: 1px 6px',
+            ...commonDecls,
+          ];
+          return `<span class="cd-callout" style="${escapeHtml(
+            spanStyles.join('; ')
+          )};">${resolvedBody}</span>`;
+        }
+        const titleStyles = [
+          `border-left: 3px solid ${theme.border}`,
+          `background-color: ${theme.bg}`,
+          'font-weight: bold',
+          `color: ${theme.title}`,
+          'padding: 1px 4px 1px 6px',
+          ...resolveCommonStyleDeclarations(attrs, {
+            allowColorAndBackground: false,
+            allowPaddingAndMargin: false,
+          }),
+        ];
+        if (attrs.background !== undefined) {
+          const bgVal = escapeCssValue(attrs.background);
+          if (bgVal) titleStyles.push(`background: ${bgVal}`);
+        }
+        const bodyStyles = [
+          `background-color: ${theme.bg}`,
+          'padding: 1px 6px 1px 2px',
+          ...commonDecls,
+        ];
+        const titleSpan = `<span class="cd-callout-title" style="${escapeHtml(
+          titleStyles.join('; ')
+        )};">${escapeHtml(resolvedTitle)}:</span>`;
+        const bodySpan = `<span class="cd-callout" style="${escapeHtml(
+          bodyStyles.join('; ')
+        )};">${resolvedBody}</span>`;
+        return `${titleSpan}${bodySpan}`;
+      }
+
+      const titleHtml = resolvedTitle
         ? `<div style="font-weight: bold; color: ${theme.title}; margin-bottom: 4px;">${escapeHtml(
-            label
+            resolvedTitle
           )}</div>`
         : '';
-      return `<div class="cd-callout" style="border-left: 4px solid ${theme.border}; background-color: ${theme.bg}; padding: 8px 12px; margin: 8px 0;">${titleHtml}<div>${innerContent}</div></div>`;
+      const divStyles = [
+        `border-left: 4px solid ${theme.border}`,
+        `background-color: ${theme.bg}`,
+        'padding: 8px 12px',
+        'margin: 8px 0',
+        ...commonDecls,
+      ];
+      return `<div class="cd-callout" style="${escapeHtml(
+        divStyles.join('; ')
+      )};">${titleHtml}<div>${resolvedBody}</div></div>`;
     }
 
     case 'dialogue': {
@@ -736,9 +1027,36 @@ function evaluateSingleDirective(
             attrs.mood
           )})</span>`
         : '';
-      return `<div class="cd-dialogue" style="border-left: 3px solid #6366f1; padding: 6px 12px; margin: 8px 0;"><div style="font-weight: bold; color: #4f46e5;">${escapeHtml(
+      const styles = [
+        'border-left: 3px solid #6366f1',
+        'padding: 6px 12px',
+        'margin: 8px 0',
+        ...resolveCommonStyleDeclarations(attrs),
+      ];
+      return `<div class="cd-dialogue" style="${escapeHtml(
+        styles.join('; ')
+      )};"><div style="font-weight: bold; color: #4f46e5;">${escapeHtml(
         speaker
       )}${mood}</div><div>${innerContent}</div></div>`;
+    }
+
+    case 'choice': {
+      const flagKey = attrs.flag || attrs.var || '';
+      const buttonLabel = attrs.label || label || 'Persist Live State to Default';
+      const styles = [
+        'border: 1px solid #4f46e5',
+        'background-color: #1e1b4b',
+        'color: #e0e7ff',
+        'padding: 8px 12px',
+        'margin: 8px 0',
+        ...resolveCommonStyleDeclarations(attrs),
+      ];
+      const targetHint = flagKey ? ` (${escapeHtml(flagKey)})` : '';
+      return `<div class="cd-choice" style="${escapeHtml(styles.join('; '))};">${
+        innerContent ? `<div>${innerContent}</div>` : ''
+      }<div style="margin-top: 4px;"><span style="background-color: #4f46e5; color: #ffffff; font-family: monospace; font-size: small; font-weight: bold; padding: 2px 8px;">[${escapeHtml(
+        buttonLabel
+      )}${targetHint}]</span></div></div>`;
     }
 
     default:
@@ -1071,6 +1389,44 @@ function transformMarkdownLines(
   return outLines.join('\n');
 }
 
+export function extractYamlFrontmatterBlock(markdown: string): string | null {
+  const normalized = String(markdown || '')
+    .replace(/^\uFEFF/, '')
+    .replace(/\r\n?|\u2028|\u2029/g, '\n');
+  const lines = normalized.split('\n');
+
+  let openIdx = -1;
+  const maxScan = Math.min(lines.length, 6);
+  for (let i = 0; i < maxScan; i++) {
+    const trimmed = lines[i].trim();
+    if (trimmed === '---') {
+      openIdx = i;
+      break;
+    }
+    // Allow leading blank lines or a single QOwnNotes headline before ---
+    if (trimmed !== '' && !trimmed.startsWith('#') && i > 0) {
+      break;
+    }
+  }
+
+  if (openIdx === -1) {
+    return null;
+  }
+
+  for (let j = openIdx + 1; j < lines.length; j++) {
+    const trimmed = lines[j].trim();
+    if (trimmed === '---' || trimmed === '...') {
+      return lines.slice(openIdx + 1, j).join('\n');
+    }
+  }
+
+  return null;
+}
+
+export function hasYamlFrontmatter(markdown: string): boolean {
+  return extractYamlFrontmatterBlock(markdown) !== null;
+}
+
 export function parseMarkdownFrontmatterAndState(
   markdown: string,
   rootKey = 'state'
@@ -1079,9 +1435,8 @@ export function parseMarkdownFrontmatterAndState(
   extractedState: DocumentState;
   hasStateFrontmatter: boolean;
 } {
-  const fmRegex = /^---\r?\n([\s\S]*?)\r?\n---(\r?\n|$)/;
-  const match = markdown.match(fmRegex);
-  if (!match) {
+  const yamlBlock = extractYamlFrontmatterBlock(markdown);
+  if (yamlBlock === null) {
     return {
       frontmatter: {},
       extractedState: { data: {}, variables: {}, arrays: {} },
@@ -1090,11 +1445,16 @@ export function parseMarkdownFrontmatterAndState(
   }
 
   try {
-    const parsed = yaml.parse(match[1]) || {};
-    const hasStateFrontmatter = Boolean(
-      parsed && typeof parsed === 'object' && rootKey in parsed
-    );
+    const parsed = yaml.parse(yamlBlock) || {};
     const extractedState = extractStateFromFrontmatter(parsed, rootKey);
+    const hasStateData =
+      Object.keys(extractedState.variables || {}).length > 0 ||
+      Object.keys(extractedState.arrays || {}).length > 0 ||
+      Object.keys(extractedState.data || {}).length > 0;
+    const hasStateFrontmatter = Boolean(
+      (parsed && typeof parsed === 'object' && (rootKey in parsed || 'state' in parsed)) ||
+        hasStateData
+    );
     return {
       frontmatter: parsed,
       extractedState,
@@ -1118,7 +1478,8 @@ export function transformMarkdownForQOwnNotes(
   markdown: string,
   liveState: DocumentState | null,
   customRegistry: QOwnNotesDirectiveRegistry = {},
-  rootKey = 'state'
+  rootKey = 'state',
+  fallbackFrontmatter?: Record<string, any>
 ): {
   markdown: string;
   extractedState: DocumentState;
@@ -1128,12 +1489,15 @@ export function transformMarkdownForQOwnNotes(
   const { frontmatter, extractedState, hasStateFrontmatter } =
     parseMarkdownFrontmatterAndState(markdown, rootKey);
   const activeState = liveState || extractedState;
-  const lines = markdown.split(/\r?\n/);
+  const activeFrontmatter =
+    Object.keys(frontmatter).length > 0 ? frontmatter : fallbackFrontmatter || {};
+  const normalized = String(markdown || '').replace(/\r\n?|\u2028|\u2029/g, '\n');
+  const lines = normalized.split('\n');
 
   const transformed = transformMarkdownLines(
     lines,
     activeState,
-    frontmatter,
+    activeFrontmatter,
     customRegistry,
     true
   );
@@ -1146,23 +1510,59 @@ export function transformMarkdownForQOwnNotes(
   };
 }
 
-/**
- * Generates compact, Qt QLabel-compatible HTML for the QOwnNotes Scripting Dock Panel
- * so the user can inspect all live flags, enums, scalars, and arrays at a glance.
- */
-export function renderStateInspectorHtml(
+export function buildNoteFileUrl(fullNoteFilePath: string): string {
+  const raw = String(fullNoteFilePath || '').trim();
+  if (!raw) {
+    return '';
+  }
+  const normalized = raw.replace(/\\/g, '/');
+  const encodedPath = normalized
+    .split('/')
+    .map((seg) => encodeURIComponent(seg))
+    .join('/');
+  if (encodedPath.startsWith('/')) {
+    return `file://${encodedPath}`;
+  }
+  return `file:///${encodedPath}`;
+}
+
+export function renderInteractiveStateInspector(
   defaultState: DocumentState,
-  liveState: DocumentState
-): string {
+  liveState: DocumentState,
+  noteFileUrl = '',
+  debugNoteInfo?: string
+): {
+  html: string;
+  actions: string[];
+} {
+  const actions: string[] = [];
+  const baseUrl = String(noteFileUrl || '').trim();
+
+  function makeActionLink(actionCmd: string, innerHtml: string, titleText?: string): string {
+    const idx = actions.length;
+    actions.push(actionCmd);
+    const href = baseUrl ? `${baseUrl}#__qon_act_${idx}__` : `#__qon_act_${idx}__`;
+    const titleAttr = titleText ? ` title="${escapeHtml(titleText)}"` : '';
+    return `<a href="${escapeHtml(href)}"${titleAttr} style="text-decoration: none;">${innerHtml}</a>`;
+  }
+
   const varEntries = Object.entries(liveState.variables || {});
   const arrEntries = Object.entries(liveState.arrays || {});
   const dataEntries = Object.entries(liveState.data || {});
 
   if (varEntries.length === 0 && arrEntries.length === 0 && dataEntries.length === 0) {
-    return `<div style="font-family: sans-serif; font-size: 11px; color: #64748b; padding: 4px;">
+    const debugHtml = debugNoteInfo
+      ? `<br/><span style="font-family: monospace; font-size: 10px; color: #94a3b8;">${escapeHtml(
+          debugNoteInfo
+        )}</span>`
+      : '';
+    return {
+      html: `<div style="font-family: sans-serif; font-size: 11px; color: #64748b; padding: 4px;">
       <b>Custom Directives State</b><br/>
-      <span>No <code>state:</code> block found in current note frontmatter.</span>
-    </div>`;
+      <span>No <code>state:</code> block found in current note frontmatter.</span>${debugHtml}
+    </div>`,
+      actions,
+    };
   }
 
   const isDirty = JSON.stringify(defaultState) !== JSON.stringify(liveState);
@@ -1170,11 +1570,22 @@ export function renderStateInspectorHtml(
     ? `<span style="background-color: #fef3c7; color: #b45309; font-family: monospace; font-size: 10px; font-weight: bold; padding: 1px 4px;">LIVE MODIFIED</span>`
     : `<span style="background-color: #e2e8f0; color: #475569; font-family: monospace; font-size: 10px; padding: 1px 4px;">IN SYNC</span>`;
 
+  const resetBtn = makeActionLink(
+    'reset',
+    `<span style="background-color: #f1f5f9; color: #334155; font-family: sans-serif; font-size: 10px; padding: 1px 5px; border: 1px solid #cbd5e1;">Reset</span>`,
+    'Reset live state to YAML frontmatter defaults'
+  );
+  const saveBtn = makeActionLink(
+    'save',
+    `<span style="background-color: #e0f2fe; color: #0369a1; font-family: sans-serif; font-size: 10px; font-weight: bold; padding: 1px 5px; border: 1px solid #7dd3fc;">Save to YAML</span>`,
+    'Write current live state to note YAML frontmatter'
+  );
+
   const rows: string[] = [];
 
   if (varEntries.length > 0) {
     rows.push(
-      `<div style="margin-top: 6px; margin-bottom: 2px; font-size: 10px; font-weight: bold; color: #64748b; text-transform: uppercase;">Variables (${varEntries.length})</div>`
+      `<div style="margin-top: 6px; margin-bottom: 2px; font-size: 10px; font-weight: bold; color: #64748b; text-transform: uppercase;">Variables (${varEntries.length}) - Click to toggle or edit</div>`
     );
     rows.push(`<table width="100%" cellspacing="0" cellpadding="2" style="font-size: 11px;">`);
     for (const [key, val] of varEntries) {
@@ -1183,30 +1594,91 @@ export function renderStateInspectorHtml(
       const keyStyle = changed
         ? 'font-family: monospace; font-weight: bold; color: #d97706;'
         : 'font-family: monospace; color: #334155;';
+      const encodedKey = encodeURIComponent(key);
 
       let valHtml = '';
+      let keyHtml = `${escapeHtml(key)}${changed ? ' *' : ''}`;
+
       if (typeof val === 'boolean') {
         const bg = val ? '#064e3b' : '#1e293b';
         const fg = val ? '#34d399' : '#94a3b8';
-        valHtml = `<span style="background-color: ${bg}; color: ${fg}; font-family: monospace; font-weight: bold; padding: 0px 4px;">${
+        const pillHtml = `<span style="background-color: ${bg}; color: ${fg}; font-family: monospace; font-weight: bold; padding: 1px 6px;">${
           val ? 'TRUE' : 'FALSE'
         }</span>`;
+        valHtml = makeActionLink(
+          `toggle:${encodedKey}`,
+          pillHtml,
+          `Click to toggle ${key}`
+        );
+        keyHtml = makeActionLink(
+          `toggle:${encodedKey}`,
+          `<span style="${keyStyle}">${escapeHtml(key)}${changed ? ' *' : ''}</span>`,
+          `Click to toggle ${key}`
+        );
       } else if (isEnumVariable(val)) {
-        valHtml = `<span style="background-color: #312e81; color: #c7d2fe; font-family: monospace; padding: 0px 4px;">${escapeHtml(
-          String(val.value)
-        )}</span> <span style="color: #64748b; font-size: 10px;">[${val.options
-          .map((o) => escapeHtml(String(o)))
-          .join(' | ')}]</span>`;
+        const optionLinks = val.options.map((opt) => {
+          const optStr = String(opt);
+          const isCurrent = String(val.value) === optStr;
+          const encodedOpt = encodeURIComponent(optStr);
+          if (isCurrent) {
+            return makeActionLink(
+              `enum:${encodedKey}:${encodedOpt}`,
+              `<span style="background-color: #312e81; color: #c7d2fe; font-family: monospace; font-weight: bold; padding: 1px 5px;">${escapeHtml(
+                optStr
+              )}</span>`,
+              `Current value: ${optStr}`
+            );
+          }
+          return makeActionLink(
+            `enum:${encodedKey}:${encodedOpt}`,
+            `<span style="background-color: #f1f5f9; color: #475569; font-family: monospace; padding: 1px 5px;">${escapeHtml(
+              optStr
+            )}</span>`,
+            `Set ${key} to ${optStr}`
+          );
+        });
+        valHtml = optionLinks.join(' ');
+      } else if (typeof val === 'number') {
+        const decBtn = makeActionLink(
+          `dec:${encodedKey}`,
+          `<span style="background-color: #f1f5f9; color: #334155; font-family: monospace; font-weight: bold; padding: 0px 5px;">-</span>`,
+          `Decrement ${key}`
+        );
+        const editNumBtn = makeActionLink(
+          `edit:${encodedKey}`,
+          `<span style="font-family: monospace; color: #0284c7; font-weight: bold; padding: 0px 4px;">${escapeHtml(
+            String(val)
+          )}</span>`,
+          `Click to enter a value for ${key}`
+        );
+        const incBtn = makeActionLink(
+          `inc:${encodedKey}`,
+          `<span style="background-color: #f1f5f9; color: #334155; font-family: monospace; font-weight: bold; padding: 0px 5px;">+</span>`,
+          `Increment ${key}`
+        );
+        valHtml = `${decBtn} ${editNumBtn} ${incBtn}`;
+        keyHtml = makeActionLink(
+          `edit:${encodedKey}`,
+          `<span style="${keyStyle}">${escapeHtml(key)}${changed ? ' *' : ''}</span>`,
+          `Click to edit ${key}`
+        );
       } else {
-        valHtml = `<span style="font-family: monospace; color: #0284c7; font-weight: bold;">${escapeHtml(
-          JSON.stringify(val)
-        )}</span>`;
+        valHtml = makeActionLink(
+          `edit:${encodedKey}`,
+          `<span style="font-family: monospace; color: #0284c7; font-weight: bold;">${escapeHtml(
+            JSON.stringify(val)
+          )}</span>`,
+          `Click to edit ${key}`
+        );
+        keyHtml = makeActionLink(
+          `edit:${encodedKey}`,
+          `<span style="${keyStyle}">${escapeHtml(key)}${changed ? ' *' : ''}</span>`,
+          `Click to edit ${key}`
+        );
       }
 
       rows.push(
-        `<tr><td style="${keyStyle}">${escapeHtml(key)}${
-          changed ? ' *' : ''
-        }</td><td align="right">${valHtml}</td></tr>`
+        `<tr><td style="${keyStyle}">${keyHtml}</td><td align="right">${valHtml}</td></tr>`
       );
     }
     rows.push(`</table>`);
@@ -1214,34 +1686,69 @@ export function renderStateInspectorHtml(
 
   if (arrEntries.length > 0) {
     rows.push(
-      `<div style="margin-top: 6px; margin-bottom: 2px; font-size: 10px; font-weight: bold; color: #64748b; text-transform: uppercase;">Arrays (${arrEntries.length})</div>`
+      `<div style="margin-top: 6px; margin-bottom: 2px; font-size: 10px; font-weight: bold; color: #64748b; text-transform: uppercase;">Arrays (${arrEntries.length}) - Click item to toggle or [+] to add</div>`
     );
     for (const [arrKey, items] of arrEntries) {
-      const defItems = defaultState.arrays?.[arrKey];
+      const defItems = defaultState.arrays?.[arrKey] || [];
       const changed = JSON.stringify(items) !== JSON.stringify(defItems);
-      const chips =
-        items.length > 0
-          ? items
-              .map(
-                (item) =>
-                  `<span style="background-color: #f1f5f9; color: #0f172a; font-family: monospace; font-size: 10px; padding: 0px 4px;">${escapeHtml(
-                    String(item)
-                  )}</span>`
-              )
-              .join(', ')
-          : `<span style="color: #94a3b8; font-style: italic;">(empty)</span>`;
+      const encodedArrKey = encodeURIComponent(arrKey);
+
+      const activeChips = items.map((item, idx) =>
+        makeActionLink(
+          `arr_del:${encodedArrKey}:${idx}`,
+          `<span style="background-color: #e2e8f0; color: #0f172a; font-family: monospace; font-size: 10px; padding: 1px 5px;">${escapeHtml(
+            String(item)
+          )} x</span>`,
+          `Remove "${String(item)}" from ${arrKey}`
+        )
+      );
+
+      const removedDefaultChips = defItems
+        .filter((defItem) => !items.some((it) => String(it) === String(defItem)))
+        .map((defItem) =>
+          makeActionLink(
+            `arr_push:${encodedArrKey}:${encodeURIComponent(String(defItem))}`,
+            `<span style="background-color: #f8fafc; color: #94a3b8; font-family: monospace; font-size: 10px; padding: 1px 5px;">+ ${escapeHtml(
+              String(defItem)
+            )}</span>`,
+            `Restore "${String(defItem)}" to ${arrKey}`
+          )
+        );
+
+      const addChip = makeActionLink(
+        `arr_add:${encodedArrKey}`,
+        `<span style="background-color: #e0f2fe; color: #0284c7; font-family: monospace; font-size: 10px; font-weight: bold; padding: 1px 5px;">[+]</span>`,
+        `Add item to ${arrKey}`
+      );
+
+      const allChips = [...activeChips, ...removedDefaultChips, addChip].join(' ');
       rows.push(
-        `<div style="font-size: 11px; margin-bottom: 3px;"><span style="font-family: monospace; font-weight: bold; color: ${
+        `<div style="font-size: 11px; margin-bottom: 4px;"><span style="font-family: monospace; font-weight: bold; color: ${
           changed ? '#d97706' : '#334155'
-        };">${escapeHtml(arrKey)} (${items.length}):</span> ${chips}</div>`
+        };">${escapeHtml(arrKey)} (${items.length}):</span> ${allChips}</div>`
       );
     }
   }
 
-  return `<div style="font-family: sans-serif; font-size: 11px; padding: 4px;">
-    <div style="margin-bottom: 4px;"><b>Custom Directives</b> ${statusBadge}</div>
+  const html = `<div style="font-family: sans-serif; font-size: 11px; padding: 4px;">
+    <div style="margin-bottom: 4px;"><b>Custom Directives</b> ${statusBadge} ${resetBtn} ${saveBtn}</div>
     ${rows.join('\n')}
   </div>`;
+
+  return { html, actions };
+}
+
+/**
+ * Generates compact, Qt QLabel-compatible HTML for the QOwnNotes Scripting Dock Panel
+ * so the user can inspect all live flags, enums, scalars, and arrays at a glance.
+ */
+export function renderStateInspectorHtml(
+  defaultState: DocumentState,
+  liveState: DocumentState,
+  debugNoteInfo?: string,
+  noteFileUrl = ''
+): string {
+  return renderInteractiveStateInspector(defaultState, liveState, noteFileUrl, debugNoteInfo).html;
 }
 
 export {

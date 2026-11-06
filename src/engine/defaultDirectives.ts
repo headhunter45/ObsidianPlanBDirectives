@@ -88,7 +88,7 @@ export default {
     return React.createElement(
       'span',
       {
-        className: 'inline-flex items-center px-1.5 py-0.5 mx-0.5 rounded font-mono font-medium text-xs bg-indigo-900/60 text-indigo-200 border border-indigo-700/50 shadow-sm'
+        className: 'cd-var-pill'
       },
       String(val !== undefined ? val : '')
     );

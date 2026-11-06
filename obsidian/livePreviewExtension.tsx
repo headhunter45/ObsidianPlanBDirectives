@@ -15,6 +15,9 @@ import {
   evaluateCondition,
   parseContainerFenceLine,
   resolveAnnotationAttrs,
+  resolveBackgroundParam,
+  resolveBorderAttrs,
+  resolveCommonStyleAttrs,
   resolveStyleParam,
   DocumentState,
   StateUpdaterFn,
@@ -46,8 +49,17 @@ const CONDITION_KEYS = [
   'isInValid',
 ];
 
-const BORDER_STYLE_KEYWORD_REGEX =
-  /\b(solid|dashed|dotted|double|groove|ridge|inset|outset|none|hidden)\b/i;
+function commonStyleToCssString(styleObj: React.CSSProperties): string {
+  const parts: string[] = [];
+  if (styleObj.color) parts.push(`color: ${styleObj.color};`);
+  if (styleObj.backgroundColor) parts.push(`background-color: ${styleObj.backgroundColor};`);
+  if (styleObj.background) parts.push(`background: ${styleObj.background};`);
+  if (styleObj.border) parts.push(`border: ${styleObj.border};`);
+  if (styleObj.borderRadius) parts.push(`border-radius: ${styleObj.borderRadius};`);
+  if (styleObj.padding) parts.push(`padding: ${styleObj.padding};`);
+  if (styleObj.margin) parts.push(`margin: ${styleObj.margin};`);
+  return parts.join(' ');
+}
 
 /**
  * Synchronously converts a ReactNode into real DOM nodes inside `parent` so CodeMirror 6
@@ -709,47 +721,80 @@ export function createLivePreviewExtension(plugin: CustomDirectivesPlugin) {
               statusKind = isActive ? 'true' : 'false';
               warningNote = checkUndeclaredStateRefs(attrs, liveState);
             }
+            const common = resolveCommonStyleAttrs(attrs);
+            if (isActive && Object.keys(common).length > 0) {
+              lineStyle = commonStyleToCssString(common);
+            }
           } else if (c.name === 'color' || c.name === 'textcolor') {
             const resolved = resolveStyleParam(c.name, attrs);
+            const common = resolveCommonStyleAttrs(attrs);
             if (resolved.value) {
+              common.color = resolved.value;
               colorSwatch = resolved.value;
-              lineStyle = `color: ${resolved.value};`;
+              lineStyle = commonStyleToCssString(common);
             } else {
               statusLabel = 'Invalid color';
               statusKind = 'warn';
             }
-          } else if (c.name === 'bgColor' || c.name === 'bgcolor') {
-            const resolved = resolveStyleParam(c.name, attrs);
-            if (resolved.value) {
+          } else if (c.name === 'background') {
+            const resolved = resolveBackgroundParam(c.name, attrs);
+            const common = resolveCommonStyleAttrs(attrs);
+            if (resolved.property && resolved.value) {
               colorSwatch = resolved.value;
-              lineStyle = `background-color: ${resolved.value}; border-radius: 3px;`;
+              if (resolved.property === 'backgroundColor') {
+                common.backgroundColor = resolved.value;
+              } else {
+                common.background = resolved.value;
+              }
+              if (!common.borderRadius) common.borderRadius = '3px';
+              lineStyle = commonStyleToCssString(common);
             } else {
-              statusLabel = 'Invalid bgColor';
+              statusLabel = 'Invalid background';
               statusKind = 'warn';
             }
           } else if (c.name === 'border') {
-            const resolved = resolveStyleParam(c.name, attrs);
-            if (resolved.value) {
-              const borderVal = BORDER_STYLE_KEYWORD_REGEX.test(resolved.value)
-                ? resolved.value
-                : `1px solid ${resolved.value}`;
-              lineStyle = `border-left: ${borderVal}; padding-left: 10px;`;
+            const { css } = resolveBorderAttrs(attrs);
+            const common = resolveCommonStyleAttrs(attrs);
+            if (css) common.border = css;
+            if (Object.keys(common).length > 0) {
+              lineStyle = commonStyleToCssString(common);
             } else {
               statusLabel = 'Invalid border';
               statusKind = 'warn';
             }
           } else if (c.name === 'comment' || c.name === 'todo') {
-            const { color, bgColor, message } = resolveAnnotationAttrs(attrs);
-            colorSwatch = bgColor || color || null;
-            const styleParts: string[] = [];
-            if (color) styleParts.push(`color: ${color};`);
-            if (bgColor) styleParts.push(`background-color: ${bgColor};`);
-            if (styleParts.length > 0) {
-              lineStyle = styleParts.join(' ');
+            const { message } = resolveAnnotationAttrs(attrs);
+            const common = resolveCommonStyleAttrs(attrs, {
+              allowColorAndBackground: false,
+            });
+            if (Object.keys(common).length > 0) {
+              lineStyle = commonStyleToCssString(common);
             }
             if (message) {
               statusLabel = message;
               statusKind = 'warn';
+            }
+          } else if (c.name === 'callout') {
+            const type = attrs.type || 'info';
+            const calloutLabel = attrs.label ?? attrs.title;
+            const palette: Record<string, { border: string; bg: string }> = {
+              info: { border: '#38bdf8', bg: 'rgba(12, 74, 110, 0.22)' },
+              warning: { border: '#f59e0b', bg: 'rgba(120, 53, 15, 0.22)' },
+              danger: { border: '#f43f5e', bg: 'rgba(136, 19, 55, 0.22)' },
+              success: { border: '#10b981', bg: 'rgba(6, 78, 59, 0.22)' },
+            };
+            const theme = palette[type] || palette.info;
+            const common = resolveCommonStyleAttrs(attrs);
+            colorSwatch = theme.border;
+            lineStyle = `border-left: 4px solid ${theme.border}; background-color: ${theme.bg}; padding-left: 10px; ${commonStyleToCssString(common)}`.trim();
+            if (calloutLabel) {
+              statusLabel = calloutLabel;
+              statusKind = 'true';
+            }
+          } else if (c.name === 'dialogue' || c.name === 'choice') {
+            const common = resolveCommonStyleAttrs(attrs);
+            if (Object.keys(common).length > 0) {
+              lineStyle = commonStyleToCssString(common);
             }
           } else if (!(c.name in plugin.directiveRegistry)) {
             statusLabel = 'Unknown directive';
@@ -1095,6 +1140,18 @@ export function createLivePreviewExtension(plugin: CustomDirectivesPlugin) {
 
               // Recursively decorate any nested inline directives inside `[...]`
               if (item.bracketClose - 1 > item.bracketOpen + 1) {
+                const innerFrom = lineFrom + item.bracketOpen + 1;
+                const innerTo = lineFrom + item.bracketClose - 1;
+                const common = resolveCommonStyleAttrs(attrs);
+                const condStyleStr = commonStyleToCssString(common);
+                if (condStyleStr) {
+                  ranges.push(
+                    Decoration.mark({
+                      attributes: { style: condStyleStr },
+                    }).range(innerFrom, innerTo)
+                  );
+                }
+
                 this.decorateInlineDirectivesOnLine(
                   view,
                   lineFrom,
@@ -1111,13 +1168,12 @@ export function createLivePreviewExtension(plugin: CustomDirectivesPlugin) {
             }
           }
 
-          // 2. Inline styling directives (`:color[...]`, `:bgColor[...]`, `:border[...]`)
+          // 2. Inline styling directives (`:color[...]`, `:background[...]`, `:border[...]`)
           // Keep inner text as native selectable CodeMirror text with `Decoration.mark({ style })`
           if (
             (item.dirName === 'color' ||
               item.dirName === 'textcolor' ||
-              item.dirName === 'bgColor' ||
-              item.dirName === 'bgcolor' ||
+              item.dirName === 'background' ||
               item.dirName === 'border') &&
             item.hasBracket &&
             item.bracketOpen >= 0 &&
@@ -1136,29 +1192,60 @@ export function createLivePreviewExtension(plugin: CustomDirectivesPlugin) {
               continue;
             }
 
-            const resolved = resolveStyleParam(item.dirName, parsed.attributes);
-            if (!resolved.value) {
-              if (!isCursorOverlapping) {
-                ranges.push(
-                  Decoration.mark({
-                    class: 'cd-lp-invalid-syntax',
-                    attributes: { title: 'Invalid style value' },
-                  }).range(absFrom, absTo)
-                );
-              }
-              continue;
-            }
-
             let styleStr = '';
-            if (item.dirName === 'color' || item.dirName === 'textcolor') {
-              styleStr = `color: ${resolved.value};`;
-            } else if (item.dirName === 'bgColor' || item.dirName === 'bgcolor') {
-              styleStr = `background-color: ${resolved.value}; padding: 1px 4px; border-radius: 3px;`;
+            const common = resolveCommonStyleAttrs(parsed.attributes);
+
+            if (item.dirName === 'border') {
+              const { css } = resolveBorderAttrs(parsed.attributes);
+              if (css) common.border = css;
+              if (Object.keys(common).length === 0) {
+                if (!isCursorOverlapping) {
+                  ranges.push(
+                    Decoration.mark({
+                      class: 'cd-lp-invalid-syntax',
+                      attributes: { title: 'Invalid border attributes' },
+                    }).range(absFrom, absTo)
+                  );
+                }
+                continue;
+              }
+              styleStr = commonStyleToCssString(common);
+            } else if (item.dirName === 'background') {
+              const resolved = resolveBackgroundParam(item.dirName, parsed.attributes);
+              if (!resolved.property || !resolved.value) {
+                if (!isCursorOverlapping) {
+                  ranges.push(
+                    Decoration.mark({
+                      class: 'cd-lp-invalid-syntax',
+                      attributes: { title: 'Invalid background value' },
+                    }).range(absFrom, absTo)
+                  );
+                }
+                continue;
+              }
+              if (resolved.property === 'backgroundColor') {
+                common.backgroundColor = resolved.value;
+              } else {
+                common.background = resolved.value;
+              }
+              if (!common.padding) common.padding = '1px 4px';
+              if (!common.borderRadius) common.borderRadius = '3px';
+              styleStr = commonStyleToCssString(common);
             } else {
-              const borderVal = BORDER_STYLE_KEYWORD_REGEX.test(resolved.value)
-                ? resolved.value
-                : `1px solid ${resolved.value}`;
-              styleStr = `border: ${borderVal}; padding: 1px 4px; border-radius: 3px;`;
+              const resolved = resolveStyleParam(item.dirName, parsed.attributes);
+              if (!resolved.value) {
+                if (!isCursorOverlapping) {
+                  ranges.push(
+                    Decoration.mark({
+                      class: 'cd-lp-invalid-syntax',
+                      attributes: { title: 'Invalid style value' },
+                    }).range(absFrom, absTo)
+                  );
+                }
+                continue;
+              }
+              common.color = resolved.value;
+              styleStr = commonStyleToCssString(common);
             }
 
             const prefixFrom = absFrom;
@@ -1219,12 +1306,12 @@ export function createLivePreviewExtension(plugin: CustomDirectivesPlugin) {
               continue;
             }
 
-            const { color, bgColor, message } = resolveAnnotationAttrs(parsed.attributes);
+            const { message } = resolveAnnotationAttrs(parsed.attributes);
             const isTodo = item.dirName === 'todo';
-            const styleParts: string[] = [];
-            if (color) styleParts.push(`color: ${color};`);
-            if (bgColor) styleParts.push(`background-color: ${bgColor};`);
-            const styleStr = styleParts.join(' ');
+            const common = resolveCommonStyleAttrs(parsed.attributes, {
+              allowColorAndBackground: false,
+            });
+            const styleStr = commonStyleToCssString(common);
 
             const prefixFrom = absFrom;
             const prefixTo = lineFrom + item.bracketOpen + 1;

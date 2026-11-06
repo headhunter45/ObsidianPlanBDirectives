@@ -79,9 +79,19 @@ export function extractStateFromFrontmatter(
     return { data: {}, variables: {}, arrays: {} };
   }
 
-  const rawState = frontmatter[rootKey];
+  let rawState = frontmatter[rootKey];
   if (!rawState || typeof rawState !== 'object') {
-    return { data: {}, variables: {}, arrays: {} };
+    if (frontmatter.state && typeof frontmatter.state === 'object') {
+      rawState = frontmatter.state;
+    } else if (
+      (frontmatter.variables && typeof frontmatter.variables === 'object') ||
+      (frontmatter.arrays && typeof frontmatter.arrays === 'object') ||
+      (frontmatter.data && typeof frontmatter.data === 'object')
+    ) {
+      rawState = frontmatter;
+    } else {
+      return { data: {}, variables: {}, arrays: {} };
+    }
   }
 
   const data: Record<string, any> =
@@ -106,6 +116,13 @@ export function extractStateFromFrontmatter(
             .filter((item): item is ScalarValue => item !== undefined);
         }
       }
+      continue;
+    }
+
+    if (Array.isArray(val)) {
+      arrays[key] = val
+        .map((item) => resolveScalarValue(item))
+        .filter((item): item is ScalarValue => item !== undefined);
       continue;
     }
 
@@ -172,11 +189,12 @@ export function updateMarkdownFrontmatterState(
   newState: DocumentState,
   rootKey = 'state'
 ): string {
-  const fmRegex = /^---\r?\n([\s\S]*?)\r?\n---(\r?\n|$)/;
-  const match = markdown.match(fmRegex);
+  const normalized = String(markdown || '').replace(/\r\n?|\u2028|\u2029/g, '\n');
+  const fmRegex = /^(?:\uFEFF)?(?:\s*\n)*---\s*\n([\s\S]*?)\n(?:---|\.\.\.)\s*(\n|$)/;
+  const match = normalized.match(fmRegex);
 
   let parsedFm: Record<string, any> = {};
-  let body = markdown;
+  let body = normalized;
 
   if (match) {
     try {
@@ -185,7 +203,7 @@ export function updateMarkdownFrontmatterState(
       logCompilerNotice('YAML Frontmatter Parse Warning', err?.message || String(err));
       parsedFm = {};
     }
-    body = markdown.slice(match[0].length);
+    body = normalized.slice(match[0].length);
   }
 
   parsedFm[rootKey] = stateToRawYamlObject(newState);

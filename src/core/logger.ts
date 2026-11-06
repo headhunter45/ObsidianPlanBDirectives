@@ -24,10 +24,12 @@ export function logCompilerNotice(category: string, message: string, details?: a
     recentLogs.shift();
   }
 
-  if (details !== undefined) {
-    console.info(`[MDX Preview: ${category}] ${message}`, details);
-  } else {
-    console.info(`[MDX Preview: ${category}] ${message}`);
+  if (typeof console !== 'undefined' && typeof console.info === 'function') {
+    if (details !== undefined) {
+      console.info(`[MDX Preview: ${category}] ${message}`, details);
+    } else {
+      console.info(`[MDX Preview: ${category}] ${message}`);
+    }
   }
 
   listeners.forEach((fn) => {

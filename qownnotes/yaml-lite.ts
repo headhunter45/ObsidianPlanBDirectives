@@ -167,16 +167,18 @@ interface ParsedLine {
 }
 
 export function parse(yamlText: string): any {
-  const rawLines = String(yamlText || '').split(/\r?\n/);
+  const rawLines = String(yamlText || '')
+    .replace(/\r\n?|\u2028|\u2029/g, '\n')
+    .split('\n');
   const lines: ParsedLine[] = [];
 
   for (const raw of rawLines) {
     const withoutComment = stripInlineComment(raw);
     if (!withoutComment.trim()) continue;
-    const match = withoutComment.match(/^(\s*)(.*)$/);
+    const match = withoutComment.match(/^([\s\u00A0]*)(.*)$/);
     if (!match) continue;
     lines.push({
-      indent: match[1].replace(/\t/g, '  ').length,
+      indent: match[1].replace(/\t/g, '  ').replace(/\u00A0/g, ' ').length,
       content: match[2].trim(),
     });
   }
@@ -198,7 +200,11 @@ export function parse(yamlText: string): any {
 
     if (isSequence) {
       const arr: any[] = [];
-      while (index < lines.length && lines[index].indent === blockIndent) {
+      while (index < lines.length && lines[index].indent >= blockIndent) {
+        if (lines[index].indent > blockIndent) {
+          index++;
+          continue;
+        }
         const line = lines[index];
         if (line.content !== '-' && !line.content.startsWith('- ')) {
           break;
@@ -208,7 +214,7 @@ export function parse(yamlText: string): any {
 
         if (!afterDash) {
           if (index < lines.length && lines[index].indent > blockIndent) {
-            arr.push(parseBlock(blockIndent + 1));
+            arr.push(parseBlock(lines[index].indent));
           } else {
             arr.push(null);
           }
@@ -221,15 +227,17 @@ export function parse(yamlText: string): any {
             if (valPart) {
               itemObj[key] = parseScalarOrFlow(valPart);
             } else if (index < lines.length && lines[index].indent > blockIndent) {
-              itemObj[key] = parseBlock(blockIndent + 1);
+              itemObj[key] = parseBlock(lines[index].indent);
             } else {
               itemObj[key] = null;
             }
             while (index < lines.length && lines[index].indent > blockIndent) {
-              const extra = parseBlock(blockIndent + 1);
+              const prevIdx = index;
+              const extra = parseBlock(lines[index].indent);
               if (extra && typeof extra === 'object' && !Array.isArray(extra)) {
                 Object.assign(itemObj, extra);
               } else {
+                if (index === prevIdx) index++;
                 break;
               }
             }
@@ -243,7 +251,11 @@ export function parse(yamlText: string): any {
     }
 
     const obj: Record<string, any> = {};
-    while (index < lines.length && lines[index].indent === blockIndent) {
+    while (index < lines.length && lines[index].indent >= blockIndent) {
+      if (lines[index].indent > blockIndent) {
+        index++;
+        continue;
+      }
       const line = lines[index];
       if (line.content === '-' || line.content.startsWith('- ')) {
         break;
@@ -261,8 +273,13 @@ export function parse(yamlText: string): any {
 
       if (valPart) {
         obj[key] = parseScalarOrFlow(valPart);
-      } else if (index < lines.length && lines[index].indent > blockIndent) {
-        obj[key] = parseBlock(blockIndent + 1);
+      } else if (
+        index < lines.length &&
+        (lines[index].indent > blockIndent ||
+          (lines[index].indent === blockIndent &&
+            (lines[index].content === '-' || lines[index].content.startsWith('- '))))
+      ) {
+        obj[key] = parseBlock(lines[index].indent);
       } else {
         obj[key] = null;
       }
