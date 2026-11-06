@@ -10,6 +10,7 @@
     "dev:server": "tsx watch server/index.ts",
     "build": "tsc && vite build",
     "build:obsidian": "node obsidian/esbuild.config.mjs",
+    "build:qownnotes": "node qownnotes/esbuild.config.mjs",
     "preview": "vite preview",
     "deploy:obsidian": "yarn build:obsidian && mkdir -p \"$OBSIDIAN_VAULT/.obsidian/plugins/custom-directives\" && cp obsidian/dist/* \"$OBSIDIAN_VAULT/.obsidian/plugins/custom-directives\""
   },
