@@ -7,6 +7,8 @@ export const LEFT_OPERAND_PRECEDENCE = ['var', 'value', 'flag'] as const;
 export const OPERATOR_PRECEDENCE = [
   'is',
   'isNot',
+  'isTrue',
+  'isFalse',
   'comesBefore',
   'isLessThan',
   'isLessOrEquals',
@@ -74,6 +76,86 @@ function coerceOperands(
   return { leftVal: left, rightVal: rawRight !== undefined ? String(rawRight) : '' };
 }
 
+function evaluateBuiltinExpr(
+  exprName: string,
+  rawParam: any,
+  state: DocumentState
+): boolean | null {
+  const paramStr = rawParam !== undefined && rawParam !== null ? String(rawParam) : '';
+  const paramNum = Number(paramStr);
+  const juryHealth = Number(
+    resolveScalarValue(state.variables.jury_health ?? state.variables.juryHealth) ?? 0
+  );
+  const scoreVal = Number(resolveScalarValue(state.variables.score) ?? 0);
+  const currentSceneVal = String(
+    resolveScalarValue(state.variables.current_scene ?? state.variables.currentScene) ?? ''
+  );
+
+  switch (exprName) {
+    case 'isWinning':
+    case 'is_winning':
+      return juryHealth >= 1;
+    case 'isLosing':
+    case 'is_losing':
+      return juryHealth <= -1;
+    case 'isJuryHung':
+    case 'is_jury_hung':
+      return juryHealth > -1 && juryHealth < 1;
+    case 'isScoreAbove':
+    case 'is_score_above':
+      return scoreVal > (Number.isNaN(paramNum) ? 0 : paramNum);
+    case 'isScoreBelow':
+    case 'is_score_below':
+      return scoreVal < (Number.isNaN(paramNum) ? 0 : paramNum);
+    case 'isScoreEqual':
+    case 'is_score_equal':
+      return scoreVal === (Number.isNaN(paramNum) ? 0 : paramNum);
+    case 'isCurrentScene':
+    case 'is_current_scene':
+      return currentSceneVal === paramStr;
+    case 'hasVisitedScene':
+    case 'has_visited_scene': {
+      const scenes = state.arrays.visited_scenes || state.arrays.visitedScenes || [];
+      return scenes.includes(paramStr);
+    }
+    case 'hasInventoryItem':
+    case 'has_inventory_item':
+    case 'hasItem':
+    case 'has_item': {
+      const inv = state.arrays.inventory || state.arrays.items || [];
+      return inv.includes(paramStr);
+    }
+    case 'hasHadConversation':
+    case 'has_had_conversation': {
+      const convs =
+        state.arrays.completed_conversations ||
+        state.arrays.completedConversations ||
+        state.arrays.conversations ||
+        [];
+      return convs.includes(paramStr);
+    }
+    case 'hasMetCharacter':
+    case 'has_met_character':
+    case 'hasMet':
+    case 'has_met': {
+      const chars = state.arrays.met_characters || state.arrays.metCharacters || [];
+      return chars.includes(paramStr);
+    }
+    case 'willTestify':
+    case 'will_testify': {
+      const witnesses = state.arrays.will_testify || state.arrays.willTestify || [];
+      return witnesses.includes(paramStr);
+    }
+    case 'hasCompletedRoute':
+    case 'has_completed_route': {
+      const routes = state.arrays.completed_routes || state.arrays.completedRoutes || [];
+      return routes.includes(paramStr);
+    }
+    default:
+      return null;
+  }
+}
+
 /**
  * Evaluates declarative directive attributes (or a condition spec object)
  * with deterministic conflict resolution and warning logging.
@@ -85,6 +167,33 @@ export function evaluateDeclarativeAttrs(
 ): boolean {
   if (!attrs || typeof attrs !== 'object') {
     return true;
+  }
+
+  if ('expr' in attrs && typeof attrs.expr === 'string') {
+    const exprName = attrs.expr.trim();
+    const rawParam =
+      attrs.var ?? attrs.value ?? attrs.flag ?? attrs.item ?? attrs.scene ?? attrs.character;
+    const builtinResult = evaluateBuiltinExpr(exprName, rawParam, state);
+    const baseBool =
+      builtinResult !== null ? builtinResult : evaluateConditionString(exprName, state);
+
+    if ('isTrue' in attrs && attrs.isTrue !== undefined) {
+      const expected = attrs.isTrue === false || attrs.isTrue === 'false' ? false : true;
+      return baseBool === expected;
+    }
+    if ('isFalse' in attrs && attrs.isFalse !== undefined) {
+      const expected = attrs.isFalse === false || attrs.isFalse === 'false' ? true : false;
+      return baseBool === expected;
+    }
+    if ('is' in attrs && attrs.is !== undefined) {
+      const expected = attrs.is === true || attrs.is === 'true';
+      return baseBool === expected;
+    }
+    if ('isNot' in attrs && attrs.isNot !== undefined) {
+      const unexpected = attrs.isNot === true || attrs.isNot === 'true';
+      return baseBool !== unexpected;
+    }
+    return baseBool;
   }
 
   // If legacy/explicit `cond` expression string is provided and no declarative operand is set
@@ -110,6 +219,12 @@ export function evaluateDeclarativeAttrs(
       return (
         resolveScalarValue(state.variables.currentScene) === attrs.scene ||
         scenes.includes(attrs.scene)
+      );
+    }
+    if (presentOpKeys.length > 0) {
+      logCompilerNotice(
+        'Condition Warning',
+        `Missing condition base (expected flag, var, value, or expr) in :${directiveName}.`
       );
     }
     return true;
@@ -225,6 +340,23 @@ export function evaluateDeclarativeAttrs(
     });
 
     return negate ? !found : found;
+  }
+
+  // Handle boolean alias operators (`isTrue`, `isFalse`)
+  if (selectedOpKey === 'isTrue' || selectedOpKey === 'isFalse') {
+    const expectedBool =
+      selectedOpKey === 'isTrue'
+        ? rawRight === false || rawRight === 'false'
+          ? false
+          : true
+        : rawRight === false || rawRight === 'false'
+        ? true
+        : false;
+    const { leftVal, rightVal } = coerceOperands(scalarLeft, expectedBool, leftIsLiteral);
+    if (leftVal === undefined) {
+      return false;
+    }
+    return leftVal === rightVal;
   }
 
   // Handle equality and relational operators

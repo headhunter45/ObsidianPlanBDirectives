@@ -26,27 +26,15 @@ import type CustomDirectivesPlugin from './main';
 
 export const liveStateRefreshEffect = StateEffect.define<number>();
 
-const CONDITION_KEYS = [
+const CONDITION_BASE_KEYS = [
   'flag',
   'var',
   'value',
+  'expr',
   'cond',
-  'is',
-  'isNot',
-  'comesBefore',
-  'isLessThan',
-  'isLessOrEquals',
-  'isLesOrEquals',
-  'comesAfter',
-  'isGreaterThan',
-  'isGreater',
-  'isGreaterOrEquals',
-  'isIn',
-  'isInArray',
-  'isNotIn',
-  'isValid',
-  'isNotValid',
-  'isInValid',
+  'item',
+  'character',
+  'scene',
 ];
 
 function commonStyleToCssString(styleObj: React.CSSProperties): string {
@@ -147,13 +135,16 @@ function isSelectionOverlapping(
 function formatAttributeSummary(attrs: Record<string, string>): string {
   const entries = Object.entries(attrs);
   if (entries.length === 0) return '';
-  return entries.map(([k, v]) => `${k}="${v}"`).join(' ');
+  return entries.map(([k, v]) => (v === '' ? k : `${k}="${v}"`)).join(' ');
 }
 
 function checkUndeclaredStateRefs(
   attrs: Record<string, string>,
   state: DocumentState
 ): string | null {
+  if ('expr' in attrs && typeof attrs.expr === 'string') {
+    return null;
+  }
   const varKey = attrs.flag || attrs.var;
   if (varKey && !(varKey in (state.variables || {}))) {
     return `undeclared var: ${varKey}`;
@@ -709,10 +700,10 @@ export function createLivePreviewExtension(plugin: CustomDirectivesPlugin) {
           let lineStyle: string | null = null;
 
           if (c.name === 'if' || c.name === 'unless') {
-            const hasConditionAttr = CONDITION_KEYS.some((k) => attrs[k] !== undefined);
-            if (!hasConditionAttr) {
+            const hasConditionBase = CONDITION_BASE_KEYS.some((k) => attrs[k] !== undefined);
+            if (!hasConditionBase) {
               isActive = true;
-              statusLabel = 'Missing condition';
+              statusLabel = 'Missing condition base';
               statusKind = 'warn';
             } else {
               const condVal = evaluateCondition(attrs as any, liveState);
@@ -1056,8 +1047,8 @@ export function createLivePreviewExtension(plugin: CustomDirectivesPlugin) {
 
             const attrs = parsed.attributes;
             const summary = formatAttributeSummary(attrs);
-            const hasConditionAttr = CONDITION_KEYS.some((k) => attrs[k] !== undefined);
-            const warningNote = hasConditionAttr
+            const hasConditionBase = CONDITION_BASE_KEYS.some((k) => attrs[k] !== undefined);
+            const warningNote = hasConditionBase
               ? checkUndeclaredStateRefs(attrs, liveState)
               : null;
 
@@ -1065,9 +1056,9 @@ export function createLivePreviewExtension(plugin: CustomDirectivesPlugin) {
             let statusLabel = 'FALSE';
             let statusKind: 'true' | 'false' | 'warn' = 'false';
 
-            if (!hasConditionAttr) {
+            if (!hasConditionBase) {
               isActive = false;
-              statusLabel = 'Missing condition';
+              statusLabel = 'Missing condition base';
               statusKind = 'warn';
             } else {
               const condVal = evaluateCondition(attrs as any, liveState);
