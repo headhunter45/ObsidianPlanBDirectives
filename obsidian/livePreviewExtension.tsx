@@ -14,6 +14,7 @@ import {
   compileInlineDirectiveSlice,
   evaluateCondition,
   parseContainerFenceLine,
+  parseFrontmatterFromMarkdown,
   resolveAnnotationAttrs,
   resolveBackgroundParam,
   resolveBorderAttrs,
@@ -612,7 +613,10 @@ export function createLivePreviewExtension(plugin: CustomDirectivesPlugin) {
         const doc = view.state.doc;
         const fullText = doc.toString();
         const { defaultState, liveState } = plugin.getActiveStates();
-        const stateSignature = JSON.stringify(liveState);
+        const parsedFm = parseFrontmatterFromMarkdown(fullText);
+        const frontmatter =
+          Object.keys(parsedFm).length > 0 ? parsedFm : plugin.getActiveFrontmatter();
+        const stateSignature = JSON.stringify({ liveState, frontmatter });
 
         const handleUpdateState = (updater: StateUpdaterFn) => {
           const nextDefault = updater(defaultState, liveState);
@@ -965,6 +969,7 @@ export function createLivePreviewExtension(plugin: CustomDirectivesPlugin) {
             cmLine.from,
             lineText,
             liveState,
+            frontmatter,
             stateSignature,
             handleUpdateState,
             ranges
@@ -979,6 +984,7 @@ export function createLivePreviewExtension(plugin: CustomDirectivesPlugin) {
         lineFrom: number,
         lineText: string,
         liveState: DocumentState,
+        frontmatter: Record<string, any>,
         stateSignature: string,
         handleUpdateState: (updater: StateUpdaterFn) => void,
         ranges: Range<Decoration>[],
@@ -1148,6 +1154,7 @@ export function createLivePreviewExtension(plugin: CustomDirectivesPlugin) {
                   lineFrom,
                   lineText,
                   liveState,
+                  frontmatter,
                   stateSignature,
                   handleUpdateState,
                   ranges,
@@ -1265,6 +1272,7 @@ export function createLivePreviewExtension(plugin: CustomDirectivesPlugin) {
                 lineFrom,
                 lineText,
                 liveState,
+                frontmatter,
                 stateSignature,
                 handleUpdateState,
                 ranges,
@@ -1354,6 +1362,7 @@ export function createLivePreviewExtension(plugin: CustomDirectivesPlugin) {
                 lineFrom,
                 lineText,
                 liveState,
+                frontmatter,
                 stateSignature,
                 handleUpdateState,
                 ranges,
@@ -1373,7 +1382,8 @@ export function createLivePreviewExtension(plugin: CustomDirectivesPlugin) {
             item.rawDirective,
             liveState,
             plugin.directiveRegistry,
-            handleUpdateState
+            handleUpdateState,
+            frontmatter
           );
 
           if (!compiled.validSyntax) {

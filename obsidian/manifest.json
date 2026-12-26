@@ -1,9 +1,9 @@
 {
-  "id": "custom-directives",
-  "name": "Custom Directives",
+  "id": "obsidian-plan-b-extensions",
+  "name": "Plan B Extensions",
   "version": "0.1.0",
   "minAppVersion": "1.5.0",
-  "description": "Stateful markdown directives, conditionals, styling blocks, and live YAML frontmatter state inspector.",
+  "description": "Stateful markdown directives, conditionals, live YAML state inspector, and Plan B asset approval actions for Obsidian Bases.",
   "author": "Plan B Team",
   "isDesktopOnly": false
 }

@@ -45,6 +45,156 @@ const processor = unified()
   .use(remarkGfm)
   .use(remarkDirective);
 
+const plainMarkdownProcessor = unified()
+  .use(remarkParse)
+  .use(remarkGfm);
+
+/**
+ * Extracts and parses the root YAML frontmatter object from a full Markdown string.
+ */
+export function parseFrontmatterFromMarkdown(source: string): Record<string, any> {
+  const normalized = String(source || '').replace(/\r\n?|\u2028|\u2029/g, '\n');
+  const match = normalized.match(
+    /^(?:\uFEFF)?---\s*\n([\s\S]*?)\n(?:---|\.\.\.)\s*(?:\n|$)/
+  );
+  if (!match) return {};
+  try {
+    const parsed = yaml.parse(match[1]);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Renders a plain/Markdown string (such as a YAML frontmatter property value) into
+ * inline-safe React elements without evaluating directives (preventing recursion).
+ * Preserves single newlines inside paragraphs as `<br />`.
+ */
+export function renderMarkdownFragment(markdown: string): React.ReactNode {
+  const normalized = String(markdown || '').replace(/\r\n?/g, '\n');
+  if (!normalized) return '';
+
+  // Fast path: plain single-line text without common markdown syntax
+  if (!/[\n*_`~[\]\\<>]/.test(normalized)) {
+    return normalized;
+  }
+
+  // Convert single newlines within paragraphs into Markdown hard line breaks (`  \n`)
+  const withBreaks = normalized.replace(/([^\n])\n(?!\n)/g, '$1  \n');
+
+  try {
+    const mdast = plainMarkdownProcessor.runSync(plainMarkdownProcessor.parse(withBreaks)) as any;
+
+    const renderInlineNode = (node: any, key: React.Key): React.ReactNode => {
+      if (!node) return null;
+      switch (node.type) {
+        case 'text':
+          return node.value;
+        case 'break':
+          return <br key={key} />;
+        case 'strong':
+          return (
+            <strong key={key}>
+              {node.children?.map((c: any, i: number) => renderInlineNode(c, i))}
+            </strong>
+          );
+        case 'emphasis':
+          return (
+            <em key={key}>
+              {node.children?.map((c: any, i: number) => renderInlineNode(c, i))}
+            </em>
+          );
+        case 'delete':
+          return (
+            <del key={key}>
+              {node.children?.map((c: any, i: number) => renderInlineNode(c, i))}
+            </del>
+          );
+        case 'inlineCode':
+          return <code key={key}>{node.value}</code>;
+        case 'link':
+          return (
+            <a
+              key={key}
+              href={node.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-indigo-400 hover:text-indigo-300 underline underline-offset-2"
+            >
+              {node.children?.map((c: any, i: number) => renderInlineNode(c, i))}
+            </a>
+          );
+        case 'paragraph':
+          return (
+            <React.Fragment key={key}>
+              {node.children?.map((c: any, i: number) => renderInlineNode(c, i))}
+            </React.Fragment>
+          );
+        case 'list': {
+          const ListTag = node.ordered ? 'ol' : 'ul';
+          return (
+            <ListTag key={key} style={{ margin: '0.25em 0', paddingLeft: '1.4em' }}>
+              {node.children?.map((c: any, i: number) => renderInlineNode(c, i))}
+            </ListTag>
+          );
+        }
+        case 'listItem':
+          return (
+            <li key={key}>
+              {node.children?.map((c: any, i: number) => renderInlineNode(c, i))}
+            </li>
+          );
+        case 'blockquote':
+          return (
+            <blockquote key={key} style={{ margin: '0.25em 0', paddingLeft: '0.75em', borderLeft: '3px solid var(--background-modifier-border, #334155)' }}>
+              {node.children?.map((c: any, i: number) => renderInlineNode(c, i))}
+            </blockquote>
+          );
+        case 'heading': {
+          const depth = Math.min(6, Math.max(1, node.depth || 3)) as 1 | 2 | 3 | 4 | 5 | 6;
+          const H = `h${depth}` as 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
+          return (
+            <H key={key}>
+              {node.children?.map((c: any, i: number) => renderInlineNode(c, i))}
+            </H>
+          );
+        }
+        default:
+          if (node.children) {
+            return (
+              <React.Fragment key={key}>
+                {node.children.map((c: any, i: number) => renderInlineNode(c, i))}
+              </React.Fragment>
+            );
+          }
+          return node.value ?? null;
+      }
+    };
+
+    const blocks: any[] = mdast?.children || [];
+    if (blocks.length === 0) return normalized;
+    if (blocks.length === 1 && blocks[0]?.type === 'paragraph') {
+      return (
+        <>
+          {blocks[0].children?.map((c: any, i: number) => renderInlineNode(c, i))}
+        </>
+      );
+    }
+
+    const out: React.ReactNode[] = [];
+    blocks.forEach((blk, idx) => {
+      if (idx > 0) {
+        out.push(<br key={`sep-a-${idx}`} />, <br key={`sep-b-${idx}`} />);
+      }
+      out.push(renderInlineNode(blk, `blk-${idx}`));
+    });
+    return <>{out}</>;
+  } catch {
+    return normalized;
+  }
+}
+
 /**
  * Normalizes directive attribute blocks `{...}` so that:
  * 1. Commas separating attributes (e.g. `{var="x", is="y"}`) are replaced with spaces,
@@ -321,9 +471,13 @@ export function compileMarkdownWithDirectives(
   liveState: DocumentState | null,
   registry: DirectiveRegistry,
   updateState: (updater: StateUpdaterFn) => void,
-  rootKey = 'state'
+  rootKey = 'state',
+  frontmatterOverride?: Record<string, any>
 ): CompiledMarkdownResult {
-  let frontmatter: Record<string, any> = {};
+  let frontmatter: Record<string, any> =
+    frontmatterOverride && typeof frontmatterOverride === 'object'
+      ? { ...frontmatterOverride }
+      : {};
 
   try {
     const normalizedSource = normalizeDirectiveSyntax(source);
@@ -332,7 +486,10 @@ export function compileMarkdownWithDirectives(
     const yamlNode = (mdast as any).children?.find((node: any) => node.type === 'yaml');
     if (yamlNode && yamlNode.value) {
       try {
-        frontmatter = yaml.parse(yamlNode.value) || {};
+        const parsedFm = yaml.parse(yamlNode.value) || {};
+        if (parsedFm && typeof parsedFm === 'object') {
+          frontmatter = { ...frontmatter, ...parsedFm };
+        }
       } catch (err: any) {
         logCompilerNotice('YAML Frontmatter Parse Warning', err?.message || String(err));
       }
@@ -377,6 +534,9 @@ export function compileMarkdownWithDirectives(
 
         case 'text':
           return node.value;
+
+        case 'break':
+          return <br key={key} />;
 
         case 'emphasis':
           return (
@@ -566,6 +726,7 @@ export function compileMarkdownWithDirectives(
             rawChildren: bodyNodes,
             evaluateCondition: evalCond,
             evaluateExpression: evalExpr,
+            renderMarkdown: renderMarkdownFragment,
             updateState,
           };
 
@@ -697,7 +858,8 @@ export function compileInlineDirectiveSlice(
   rawSlice: string,
   liveState: DocumentState,
   registry: DirectiveRegistry,
-  updateState: (updater: StateUpdaterFn) => void
+  updateState: (updater: StateUpdaterFn) => void,
+  frontmatterOverride?: Record<string, any>
 ): { validSyntax: boolean; element: React.ReactNode } {
   try {
     const normalized = rawSlice.replace(
@@ -728,7 +890,9 @@ export function compileInlineDirectiveSlice(
       normalized,
       liveState,
       registry,
-      updateState
+      updateState,
+      'state',
+      frontmatterOverride
     );
 
     // Unwrap `<p dir="auto">...</p>` if the top-level fragment holds a single paragraph

@@ -30,6 +30,7 @@ import {
   createLivePreviewExtension,
   liveStateRefreshEffect,
 } from './livePreviewExtension';
+import { registerPlanBAssetActions } from './assetActions';
 
 const DIRECTIVE_SYNTAX_REGEX = /(?:^|[^a-zA-Z0-9/]):{1,}[a-zA-Z][a-zA-Z0-9_-]*/;
 
@@ -178,6 +179,7 @@ export default class CustomDirectivesPlugin extends Plugin {
     );
 
     this.registerEditorExtension(createLivePreviewExtension(this));
+    registerPlanBAssetActions(this);
 
     // Trigger initial re-render on any already-open Markdown Reading Views & Live Preview views
     setTimeout(() => {
@@ -238,12 +240,18 @@ export default class CustomDirectivesPlugin extends Plugin {
       }
     };
 
+    const frontmatter =
+      file instanceof TFile
+        ? this.getActiveFrontmatter(file, section.frontmatter)
+        : section.frontmatter || {};
+
     const compiled = compileMarkdownWithDirectives(
       section.rawBlock,
       liveState,
       this.directiveRegistry,
       handleUpdateState,
-      this.settings.frontmatterRootKey
+      this.settings.frontmatterRootKey,
+      frontmatter
     );
 
     section.root.render(compiled.element);
@@ -334,6 +342,21 @@ export default class CustomDirectivesPlugin extends Plugin {
       this.directiveRegistry = createDefaultDirectives();
       this.rerenderAllMountedSections();
     }
+  }
+
+  getActiveFrontmatter(
+    file: TFile | null = null,
+    fallback: Record<string, any> = {}
+  ): Record<string, any> {
+    const target = file || this.getTargetMarkdownFile();
+    if (!target) {
+      return fallback || {};
+    }
+    const cache = this.app.metadataCache.getFileCache(target);
+    if (cache?.frontmatter && typeof cache.frontmatter === 'object') {
+      return cache.frontmatter;
+    }
+    return fallback || {};
   }
 
   getActiveFileDefaultState(file: TFile | null): DocumentState {

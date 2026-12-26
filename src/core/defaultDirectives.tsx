@@ -90,6 +90,70 @@ export function createDefaultDirectives(): DirectiveRegistry {
       );
     },
 
+    property: (ctx: DirectiveContext) => {
+      const key = (
+        ctx.label ||
+        ctx.attrs.name ||
+        ctx.attrs.key ||
+        ctx.attrs.prop ||
+        ctx.attrs.property ||
+        ''
+      ).trim();
+
+      let resolved: unknown = undefined;
+      const fm = ctx.frontmatter;
+      if (key && fm && typeof fm === 'object') {
+        if (Object.prototype.hasOwnProperty.call(fm, key) && key !== 'position') {
+          resolved = fm[key];
+        } else if (key.includes('.')) {
+          let cur: any = fm;
+          for (const part of key.split('.')) {
+            if (
+              cur !== null &&
+              cur !== undefined &&
+              typeof cur === 'object' &&
+              Object.prototype.hasOwnProperty.call(cur, part) &&
+              part !== 'position'
+            ) {
+              cur = cur[part];
+            } else {
+              cur = undefined;
+              break;
+            }
+          }
+          resolved = cur;
+        }
+      }
+
+      const fallback = ctx.attrs.default ?? ctx.attrs.fallback ?? '';
+      let text = '';
+      if (resolved === undefined || resolved === null || resolved === '') {
+        text = fallback;
+      } else if (Array.isArray(resolved)) {
+        const sep = ctx.attrs.sep ?? ', ';
+        text = resolved
+          .filter((item) => item !== undefined && item !== null && item !== '')
+          .map((item) => String(item))
+          .join(sep);
+        if (!text) text = fallback;
+      } else if (typeof resolved === 'object') {
+        text = JSON.stringify(resolved);
+      } else {
+        text = String(resolved);
+      }
+
+      const style = optionalStyle(resolveCommonStyleAttrs(ctx.attrs));
+      const isRaw = ctx.attrs.raw === 'true' || ctx.attrs.plain === 'true';
+      const content =
+        !isRaw && text && ctx.renderMarkdown ? ctx.renderMarkdown(text) : text;
+
+      return (
+        <span className="cd-property" style={style}>
+          {content}
+        </span>
+      );
+    },
+
     flag: (ctx: DirectiveContext) => {
       const key = ctx.label || ctx.attrs.name || ctx.attrs.flag || '';
       const raw = ctx.state.variables?.[key];
@@ -255,7 +319,7 @@ export function createDefaultDirectives(): DirectiveRegistry {
 }
 
 export const DEFAULT_DIRECTIVES_SOURCE = `// Custom Directives Registry & Helpers
-// Built-in directives (if, unless, color, background, border, comment, todo, var, flag, badge, callout, dialogue, choice)
+// Built-in directives (if, unless, color, background, border, comment, todo, var, property, flag, badge, callout, dialogue, choice)
 // are provided automatically by the shared core engine.
 // Any directives exported below are merged on top of the built-in directives.
 //

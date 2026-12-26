@@ -954,3 +954,454 @@ span.cd-callout {
   color: #fecdd3;
   border-color: rgba(244, 63, 94, 0.45);
 }
+
+/* ==========================================================================
+   Plan B Asset Approval / Rejection Action Buttons (Bases Cards & Attempt Pages)
+   ========================================================================== */
+
+/* Ensure Obsidian Bases card rows holding Plan B action pills don't clip bottom borders */
+.bases-cards-line:has(a[href^="obsidian://planb-asset"]),
+.bases-cards-property:has(a[href^="obsidian://planb-asset"]),
+.bases-rendered-value:has(a[href^="obsidian://planb-asset"]),
+.value-list-container:has(a[href^="obsidian://planb-asset"]),
+.value-list-element:has(a[href^="obsidian://planb-asset"]) {
+  overflow: visible !important;
+  height: auto !important;
+  max-height: none !important;
+  line-height: normal !important;
+}
+
+.bases-cards-line:has(a[href^="obsidian://planb-asset"]) {
+  padding-top: 2px !important;
+  padding-bottom: 4px !important;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+
+.value-list-container:has(a[href^="obsidian://planb-asset"]) {
+  display: inline-flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+
+a[href^="obsidian://planb-asset"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  margin: 0;
+  box-sizing: border-box;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+  vertical-align: middle;
+  text-decoration: none !important;
+  cursor: pointer;
+  border: 1px solid transparent;
+  background-image: none !important;
+  transition: background-color 0.12s ease, border-color 0.12s ease, transform 0.1s ease;
+}
+
+a[href^="obsidian://planb-asset"]::after {
+  display: none !important;
+}
+
+a[href^="obsidian://planb-asset"][href*="op=approve"] {
+  background-color: rgba(16, 185, 129, 0.16);
+  color: #34d399 !important;
+  border-color: rgba(16, 185, 129, 0.45);
+}
+
+a[href^="obsidian://planb-asset"][href*="op=approve"]:hover {
+  background-color: rgba(16, 185, 129, 0.28);
+  border-color: #34d399;
+}
+
+a[href^="obsidian://planb-asset"][href*="op=unapprove"] {
+  background-color: rgba(245, 158, 11, 0.16);
+  color: #fbbf24 !important;
+  border-color: rgba(245, 158, 11, 0.45);
+}
+
+a[href^="obsidian://planb-asset"][href*="op=unapprove"]:hover {
+  background-color: rgba(245, 158, 11, 0.28);
+  border-color: #fbbf24;
+}
+
+a[href^="obsidian://planb-asset"][href*="op=review"] {
+  background-color: rgba(14, 165, 233, 0.16);
+  color: #38bdf8 !important;
+  border-color: rgba(14, 165, 233, 0.45);
+}
+
+a[href^="obsidian://planb-asset"][href*="op=review"]:hover {
+  background-color: rgba(14, 165, 233, 0.28);
+  border-color: #38bdf8;
+}
+
+a[href^="obsidian://planb-asset"][href*="op=unreview"] {
+  background-color: rgba(148, 163, 184, 0.14);
+  color: #cbd5e1 !important;
+  border-color: rgba(148, 163, 184, 0.4);
+}
+
+a[href^="obsidian://planb-asset"][href*="op=unreview"]:hover {
+  background-color: rgba(148, 163, 184, 0.26);
+  border-color: #cbd5e1;
+}
+
+a[href^="obsidian://planb-asset"][href*="op=reject"] {
+  background-color: rgba(244, 63, 94, 0.15);
+  color: #fb7185 !important;
+  border-color: rgba(244, 63, 94, 0.4);
+}
+
+a[href^="obsidian://planb-asset"][href*="op=reject"]:hover {
+  background-color: rgba(244, 63, 94, 0.28);
+  border-color: #fb7185;
+}
+
+a[href^="obsidian://planb-asset"][href*="op=restore"] {
+  background-color: rgba(99, 102, 241, 0.18);
+  color: #a5b4fc !important;
+  border-color: rgba(99, 102, 241, 0.45);
+}
+
+a[href^="obsidian://planb-asset"][href*="op=restore"]:hover {
+  background-color: rgba(99, 102, 241, 0.3);
+  border-color: #a5b4fc;
+}
+
+/* Inline toolbar on individual asset/attempt notes */
+.planb-asset-actions-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  margin: 0 0 14px 0;
+  border-radius: 8px;
+  background-color: var(--background-secondary, #0f172a);
+  border: 1px solid var(--background-modifier-border, #1e293b);
+}
+
+.planb-asset-status {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 4px;
+  margin-right: auto;
+}
+
+.planb-asset-status--approved {
+  background-color: rgba(16, 185, 129, 0.16);
+  color: #34d399;
+  border: 1px solid rgba(16, 185, 129, 0.4);
+}
+
+.planb-asset-status--rejected {
+  background-color: rgba(244, 63, 94, 0.16);
+  color: #fb7185;
+  border: 1px solid rgba(244, 63, 94, 0.4);
+}
+
+.planb-asset-status--reviewed {
+  background-color: rgba(14, 165, 233, 0.16);
+  color: #38bdf8;
+  border: 1px solid rgba(14, 165, 233, 0.45);
+}
+
+.planb-asset-status--unreviewed {
+  background-color: rgba(148, 163, 184, 0.14);
+  color: var(--text-muted, #94a3b8);
+  border: 1px solid var(--background-modifier-border, #334155);
+}
+
+.planb-asset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+
+.planb-asset-btn--approve {
+  background-color: rgba(16, 185, 129, 0.2);
+  color: #34d399;
+  border-color: rgba(16, 185, 129, 0.5);
+}
+
+.planb-asset-btn--approve:hover {
+  background-color: rgba(16, 185, 129, 0.32);
+}
+
+.planb-asset-btn--unapprove {
+  background-color: rgba(245, 158, 11, 0.2);
+  color: #fbbf24;
+  border-color: rgba(245, 158, 11, 0.5);
+}
+
+.planb-asset-btn--unapprove:hover {
+  background-color: rgba(245, 158, 11, 0.32);
+}
+
+.planb-asset-btn--review {
+  background-color: rgba(14, 165, 233, 0.18);
+  color: #38bdf8;
+  border-color: rgba(14, 165, 233, 0.45);
+}
+
+.planb-asset-btn--review:hover {
+  background-color: rgba(14, 165, 233, 0.3);
+}
+
+.planb-asset-btn--unreview {
+  background-color: rgba(148, 163, 184, 0.16);
+  color: #cbd5e1;
+  border-color: rgba(148, 163, 184, 0.4);
+}
+
+.planb-asset-btn--unreview:hover {
+  background-color: rgba(148, 163, 184, 0.28);
+}
+
+.planb-asset-btn--reject {
+  background-color: rgba(244, 63, 94, 0.18);
+  color: #fb7185;
+  border-color: rgba(244, 63, 94, 0.45);
+}
+
+.planb-asset-btn--reject:hover {
+  background-color: rgba(244, 63, 94, 0.3);
+}
+
+.planb-asset-btn--restore {
+  background-color: rgba(99, 102, 241, 0.2);
+  color: #a5b4fc;
+  border-color: rgba(99, 102, 241, 0.5);
+}
+
+.planb-asset-btn--restore:hover {
+  background-color: rgba(99, 102, 241, 0.34);
+}
+
+/* Clickable "📝 Description" and "📝 Notes" labels on Bases cards */
+.bases-cards-item:has(a[href^="obsidian://planb-asset"]) .bases-cards-property[data-property*="notes_preview"] .bases-cards-label,
+.bases-cards-item:has(a[href^="obsidian://planb-asset"]) .bases-cards-property[data-property*="description_preview"] .bases-cards-label {
+  cursor: pointer !important;
+  pointer-events: auto !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border-radius: 4px;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.bases-cards-item:has(a[href^="obsidian://planb-asset"]) .bases-cards-property[data-property*="notes_preview"] .bases-cards-label:hover,
+.bases-cards-item:has(a[href^="obsidian://planb-asset"]) .bases-cards-property[data-property*="description_preview"] .bases-cards-label:hover {
+  background-color: rgba(99, 102, 241, 0.18);
+  color: var(--text-accent, #818cf8) !important;
+}
+
+/* Full Markdown Description & Notes sections on individual asset/attempt pages */
+.planb-asset-header-wrap {
+  margin: 0 0 16px 0;
+}
+
+.planb-asset-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.planb-asset-field-section {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background-color: var(--background-secondary, #0f172a);
+  border: 1px solid var(--background-modifier-border, #1e293b);
+}
+
+.planb-asset-field-header {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  margin: 0 0 6px -7px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-normal, #e2e8f0);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.planb-asset-field-header:hover {
+  background-color: rgba(99, 102, 241, 0.16);
+  border-color: rgba(99, 102, 241, 0.4);
+  color: var(--text-accent, #818cf8);
+}
+
+.planb-asset-field-body {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-normal, #e2e8f0);
+}
+
+.planb-asset-field-body > p:first-child {
+  margin-top: 0;
+}
+
+.planb-asset-field-body > p:last-child {
+  margin-bottom: 0;
+}
+
+.planb-asset-field-empty {
+  font-size: 12px;
+  font-style: italic;
+  color: var(--text-muted, #64748b);
+}
+
+/* Multiline Markdown Editor Modal */
+.modal.planb-field-modal {
+  width: min(640px, 92vw);
+  max-width: 92vw;
+}
+
+.planb-modal-header {
+  margin-bottom: 10px;
+}
+
+.planb-modal-title {
+  margin: 0 0 2px 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.planb-modal-subtitle {
+  font-size: 11px;
+  font-family: var(--font-monospace, ui-monospace, SFMono-Regular, Menlo, monospace);
+  color: var(--text-muted, #94a3b8);
+}
+
+.planb-modal-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.planb-modal-tab {
+  padding: 4px 10px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid var(--background-modifier-border, #334155);
+  background: transparent;
+  color: var(--text-muted, #94a3b8);
+  cursor: pointer;
+}
+
+.planb-modal-tab--active {
+  background-color: rgba(99, 102, 241, 0.2);
+  border-color: rgba(99, 102, 241, 0.55);
+  color: var(--text-normal, #f1f5f9);
+}
+
+.planb-modal-hint {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--text-muted, #64748b);
+}
+
+.planb-modal-textarea {
+  width: 100%;
+  min-height: 180px;
+  resize: vertical;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--background-modifier-border, #334155);
+  background-color: var(--background-primary, #090d16);
+  color: var(--text-normal, #f1f5f9);
+  font-family: var(--font-monospace, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 13px;
+  line-height: 1.5;
+  box-sizing: border-box;
+}
+
+.planb-modal-textarea:focus {
+  outline: none;
+  border-color: var(--interactive-accent, #6366f1);
+}
+
+.planb-modal-preview {
+  min-height: 180px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--background-modifier-border, #334155);
+  background-color: var(--background-primary, #090d16);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.planb-modal-empty {
+  color: var(--text-muted, #64748b);
+}
+
+.planb-modal-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.planb-modal-footer-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Make text, IDs, variants, and filenames selectable on Obsidian Bases cards */
+.bases-cards-item,
+.bases-cards-item .bases-cards-property,
+.bases-cards-item .bases-cards-line,
+.bases-cards-item .bases-cards-line *,
+.bases-cards-item .bases-cards-title,
+.bases-cards-item .bases-cards-title *,
+.bases-cards-item a.internal-link {
+  user-select: text !important;
+  -webkit-user-select: text !important;
+}
+
+.bases-cards-item a,
+.bases-cards-item .bases-cards-line a,
+.bases-cards-item .bases-cards-title a {
+  -webkit-user-drag: none !important;
+  user-select: text !important;
+  -webkit-user-select: text !important;
+}
+
+.bases-cards-item .bases-cards-line:not(:has(a[href^="obsidian://planb-asset"])) {
+  cursor: text;
+}
+
+.bases-cards-item a[href^="obsidian://planb-asset"],
+.bases-cards-item .bases-cards-cover,
+.bases-cards-item .bases-cards-cover * {
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}

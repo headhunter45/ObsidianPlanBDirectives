@@ -9,6 +9,7 @@ declare module 'obsidian' {
   export class Vault {
     adapter: DataAdapter;
     getAbstractFileByPath(path: string): TAbstractFile | null;
+    getMarkdownFiles(): TFile[];
     read(file: TFile): Promise<string>;
     modify(file: TFile, data: string): Promise<void>;
     on(name: string, callback: (...args: any[]) => any): EventRef;
@@ -68,6 +69,41 @@ declare module 'obsidian' {
 
   export class Component {
     registerEvent(eventRef: EventRef): void;
+    registerDomEvent<K extends keyof DocumentEventMap>(
+      el: Document,
+      type: K,
+      callback: (this: Document, ev: DocumentEventMap[K]) => any,
+      options?: boolean | AddEventListenerOptions
+    ): void;
+    registerDomEvent<K extends keyof HTMLElementEventMap>(
+      el: HTMLElement,
+      type: K,
+      callback: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any,
+      options?: boolean | AddEventListenerOptions
+    ): void;
+  }
+
+  export class Modal {
+    app: App;
+    containerEl: HTMLElement;
+    modalEl: HTMLElement;
+    titleEl: HTMLElement;
+    contentEl: HTMLElement;
+    constructor(app: App);
+    open(): void;
+    close(): void;
+    onOpen(): void;
+    onClose(): void;
+  }
+
+  export class MarkdownRenderer {
+    static render(
+      app: App,
+      markdown: string,
+      el: HTMLElement,
+      sourcePath: string,
+      component: Component
+    ): Promise<void>;
   }
 
   export class View extends Component {
@@ -104,6 +140,10 @@ declare module 'obsidian' {
       postProcessor: (el: HTMLElement, ctx: MarkdownPostProcessorContext) => Promise<any> | void
     ): void;
     registerEditorExtension(extension: any): void;
+    registerObsidianProtocolHandler(
+      action: string,
+      handler: (params: Record<string, string>) => any
+    ): void;
   }
 
   export const editorLivePreviewField: any;

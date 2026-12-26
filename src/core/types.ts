@@ -38,6 +38,7 @@ export interface DirectiveContext {
   rawChildren?: any[];
   evaluateCondition: (expr: ConditionSpec) => boolean;
   evaluateExpression: (expr: string) => any;
+  renderMarkdown?: (markdown: string) => React.ReactNode;
   updateState: (updater: StateUpdaterFn) => void;
 }
 
