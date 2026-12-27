@@ -23,3 +23,29 @@ test('state is written back in the shape the Obsidian adapter writes', () => {
     variables: { visits: 1, met: false, arrays: { people: ['Karina'] } },
   });
 });
+
+test('a page with no state starts empty, and editing its frontmatter updates the live state', () => {
+  const editor = { wikiId: 2, path: 'new.md', mode: 'working' as const };
+  assert.deepEqual(statesOf(editor, {}).liveState.variables, {});
+  const typed = { state: { variables: { met: true, mood: 'calm' } } };
+  assert.equal(statesOf(editor, typed).liveState.variables.met, true);
+});
+
+test('live edits survive a change to another saved variable', () => {
+  const editor = { wikiId: 3, path: 'x.md', mode: 'working' as const };
+  const before = { state: { variables: { met: true, visits: 1 } } };
+  const { liveState } = statesOf(editor, before);
+  liveState.variables.met = false;
+  const after = { state: { variables: { met: true, visits: 5 } } };
+  const now = statesOf(editor, after).liveState.variables;
+  assert.equal(now.met, false);
+  assert.equal(now.visits, 5);
+});
+
+test('a saved update is not applied twice when the page comes back with it', () => {
+  const editor = { wikiId: 4, path: 'y.md', mode: 'working' as const };
+  const fm = { state: { variables: { visits: 1 } } };
+  applyStateUpdate(editor, fm, (s) => ({ ...s, variables: { ...s.variables, visits: 2 } }), [], true);
+  const saved = { state: { variables: { visits: 2 } } };
+  assert.equal(statesOf(editor, saved).liveState.variables.visits, 2);
+});

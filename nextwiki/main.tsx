@@ -75,7 +75,7 @@ const directiveSections: SectionRenderer = {
     const render = () => {
       const { liveState } = statesOf(ctx, ctx.frontmatter);
       const handleUpdateState: UpdateStateFn = (updater, changedVariables) => {
-        const next = applyStateUpdate(ctx, ctx.frontmatter, updater, changedVariables);
+        const next = applyStateUpdate(ctx, ctx.frontmatter, updater, changedVariables, ctx.canWrite);
         void saveDefaultState(ctx, ctx.helpers, next);
       };
       const compiled = compileMarkdownWithDirectives(
@@ -101,7 +101,7 @@ const directiveSections: SectionRenderer = {
 const stateInspector: SidePanel = {
   id: 'plan-b-state',
   title: 'Document state',
-  when: (page) => FRONTMATTER_ROOT_KEY in (page.frontmatter || {}),
+  // On every page, as in Obsidian, so an editor can add the first variable.
   mount(el, ctx) {
     el.classList.add('custom-directives-inspector-container');
     const root = createRoot(el);
@@ -115,7 +115,7 @@ const stateInspector: SidePanel = {
           onChangeLiveState={(next) => setLiveState(ctx, next)}
           onSaveToDefault={() => {
             if (!ctx.canWrite) {
-              ctx.helpers.notify('Open the working copy to save state to the page.', 'info');
+              ctx.helpers.notify('Only editors can save state to the page. Open the working copy if the page has unpublished changes.', 'info');
               return;
             }
             void saveDefaultState(ctx, ctx.helpers, liveState).then(() =>
@@ -157,7 +157,7 @@ function editorExtension(info: PageInfo & { helpers: PluginHelpers }): Extension
     getActiveFrontmatter: frontmatterOf,
     getCurrentFilePath: () => info.path,
     async applyStateUpdate(_path, updater, changedVariables) {
-      const next = applyStateUpdate(page, frontmatterOf(), updater, changedVariables);
+      const next = applyStateUpdate(page, frontmatterOf(), updater, changedVariables, view !== null);
       if (!view) {
         return;
       }

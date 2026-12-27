@@ -5,7 +5,6 @@
  * save it back to frontmatter.
  */
 import {
-  DEFAULT_DOCUMENT_STATE,
   DocumentState,
   StateUpdaterFn,
   cloneDocumentState,
@@ -16,47 +15,57 @@ import type { PageInfo } from './nextwiki';
 
 export const FRONTMATTER_ROOT_KEY = 'state';
 
-const liveStates = new Map<string, DocumentState>();
+/**
+ * Live state per page, with the saved state it was last brought up to date
+ * with. When the page's saved state changes (an edit to the frontmatter, a
+ * save, a reload), only what changed is applied to the live state, so live
+ * edits to other variables are kept, as in Obsidian.
+ */
+const liveStates = new Map<string, { live: DocumentState; base: DocumentState }>();
 const listeners = new Map<string, Set<() => void>>();
 
 export function pageKey(page: Pick<PageInfo, 'wikiId' | 'path' | 'mode'>): string {
   return `${page.wikiId}:${page.mode}:${page.path}`;
 }
 
+/** The saved state in a page's frontmatter; empty when the page has none. */
 export function defaultStateOf(frontmatter: Record<string, unknown>): DocumentState {
-  if (!frontmatter || Object.keys(frontmatter).length === 0) {
-    return JSON.parse(JSON.stringify(DEFAULT_DOCUMENT_STATE));
-  }
-  return extractStateFromFrontmatter(frontmatter as Record<string, any>, FRONTMATTER_ROOT_KEY);
+  return extractStateFromFrontmatter((frontmatter || {}) as Record<string, any>, FRONTMATTER_ROOT_KEY);
 }
 
-/** The page's default and live state, starting the live state from the default, as in Obsidian. */
+/** The page's saved and live state. */
 export function statesOf(
   page: Pick<PageInfo, 'wikiId' | 'path' | 'mode'>,
   frontmatter: Record<string, unknown>
 ): { defaultState: DocumentState; liveState: DocumentState } {
   const defaultState = defaultStateOf(frontmatter);
   const key = pageKey(page);
-  const existing = liveStates.get(key);
-  if (
-    !existing ||
-    (Object.keys(existing.variables).length === 0 && Object.keys(defaultState.variables).length > 0)
-  ) {
-    const initial = JSON.parse(JSON.stringify(defaultState));
-    liveStates.set(key, initial);
-    return { defaultState, liveState: initial };
+  const entry = liveStates.get(key);
+  if (!entry) {
+    const live = cloneDocumentState(defaultState);
+    liveStates.set(key, { live, base: cloneDocumentState(defaultState) });
+    return { defaultState, liveState: live };
   }
-  return { defaultState, liveState: existing };
+  if (JSON.stringify(entry.base) !== JSON.stringify(defaultState)) {
+    entry.live = mergeSavedChangesIntoLive(entry.base, defaultState, entry.live);
+    entry.base = cloneDocumentState(defaultState);
+  }
+  return { defaultState, liveState: entry.live };
 }
 
-export function setLiveState(page: Pick<PageInfo, 'wikiId' | 'path' | 'mode'>, state: DocumentState): void {
+export function setLiveState(page: Pick<PageInfo, 'wikiId' | 'path' | 'mode'>, state: DocumentState, base?: DocumentState): void {
   const key = pageKey(page);
-  liveStates.set(key, state);
+  const entry = liveStates.get(key);
+  liveStates.set(key, {
+    live: state,
+    base: base ? cloneDocumentState(base) : entry?.base ?? cloneDocumentState(state),
+  });
   notify(key);
 }
 
 export function resetLiveState(page: Pick<PageInfo, 'wikiId' | 'path' | 'mode'>, frontmatter: Record<string, unknown>): void {
-  setLiveState(page, JSON.parse(JSON.stringify(defaultStateOf(frontmatter))));
+  const saved = defaultStateOf(frontmatter);
+  setLiveState(page, cloneDocumentState(saved), saved);
 }
 
 /**
@@ -68,11 +77,19 @@ export function applyStateUpdate(
   page: Pick<PageInfo, 'wikiId' | 'path' | 'mode'>,
   frontmatter: Record<string, unknown>,
   updater: StateUpdaterFn,
-  changedVariables: string[] = []
+  changedVariables: string[] = [],
+  willSave = false
 ): DocumentState {
   const { defaultState, liveState } = statesOf(page, frontmatter);
   const nextDefault = updater(cloneDocumentState(defaultState), cloneDocumentState(liveState));
-  setLiveState(page, mergeSavedChangesIntoLive(defaultState, nextDefault, liveState, changedVariables));
+  // When the caller saves it, the new saved state becomes the base, so it
+  // isn't applied a second time when the page comes back with it. When it
+  // isn't saved (readers), the page's own saved state stays the base.
+  setLiveState(
+    page,
+    mergeSavedChangesIntoLive(defaultState, nextDefault, liveState, changedVariables),
+    willSave ? nextDefault : defaultState
+  );
   return nextDefault;
 }
 
