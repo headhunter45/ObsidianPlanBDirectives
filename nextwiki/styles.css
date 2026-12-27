@@ -1,0 +1,48 @@
+/* NextWiki: map the Obsidian theme variables the shared styles use to Nextcloud's. */
+body {
+  --text-normal: var(--color-main-text);
+  --text-muted: var(--color-text-maxcontrast);
+  --text-accent: var(--color-primary-element);
+  --background-primary: var(--color-main-background);
+  --background-secondary: var(--color-background-hover);
+  --background-secondary-alt: var(--color-background-dark);
+  --background-modifier-border: var(--color-border);
+  --background-modifier-hover: var(--color-background-hover);
+  --interactive-normal: var(--color-background-dark);
+  --interactive-hover: var(--color-background-darker);
+  --interactive-accent: var(--color-primary-element);
+  --interactive-accent-hover: var(--color-primary-element-hover);
+  --font-monospace: var(--font-face-monospace, ui-monospace, SFMono-Regular, Menlo, monospace);
+}
+
+/* The notes and description editor dialog. */
+.planb-nw-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.planb-nw-modal {
+  width: min(640px, 92vw);
+  max-height: 90vh;
+  overflow: auto;
+  padding: 18px 20px;
+  border-radius: var(--border-radius-large, 10px);
+  background: var(--color-main-background);
+  color: var(--color-main-text);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+}
+
+.planb-nw-modal .planb-modal-textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* The attempt action bar sits above the page content. */
+.nw-plugin-header .planb-asset-actions-bar {
+  margin-bottom: 8px;
+}

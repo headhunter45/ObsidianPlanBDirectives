@@ -22,8 +22,20 @@ import {
   resolveStyleParam,
   DocumentState,
   StateUpdaterFn,
+  DirectiveRegistry,
 } from '../src/core';
-import type CustomDirectivesPlugin from './main';
+
+/**
+ * What the live preview needs from the app it runs in. The Obsidian plugin
+ * class provides these, and so does the NextWiki adapter.
+ */
+export interface LivePreviewHost {
+  directiveRegistry: DirectiveRegistry;
+  getActiveStates(): { defaultState: DocumentState; liveState: DocumentState };
+  getActiveFrontmatter(): Record<string, any>;
+  getCurrentFilePath(): string;
+  persistStateToPath(filePath: string, nextDefaultState: DocumentState): Promise<void>;
+}
 
 export const liveStateRefreshEffect = StateEffect.define<number>();
 
@@ -580,7 +592,7 @@ interface EvaluatedContainer {
   lineStyle: string | null;
 }
 
-export function createLivePreviewExtension(plugin: CustomDirectivesPlugin) {
+export function createLivePreviewExtension(plugin: LivePreviewHost) {
   return ViewPlugin.fromClass(
     class {
       decorations: DecorationSet;

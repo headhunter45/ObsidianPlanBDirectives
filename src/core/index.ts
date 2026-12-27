@@ -7,3 +7,4 @@ export * from './defaultDirectives';
 export * from './directiveEvaluator';
 export * from './markdownCompiler';
 
+export * from './assetActions';
