@@ -6,7 +6,7 @@ The NextWiki side of Plan B Extensions. It shares `src/core` (directive compiler
 
 ```sh
 yarn install
-yarn build:nextwiki                      # writes nextwiki/dist/{main.js, styles.css, manifest.json}
+yarn build:nextwiki                      # writes nextwiki/dist/{main.js, styles.css, manifest.json}, versioned from Git tags like the Obsidian build
 php occ nextwiki:plugin:install /path/to/nextwiki/dist
 ```
 

@@ -11,8 +11,11 @@ import {
   DocumentState,
   DirectiveRegistry,
   StateUpdaterFn,
+  UpdateStateFn,
   DEFAULT_DOCUMENT_STATE,
+  cloneDocumentState,
   extractStateFromFrontmatter,
+  mergeSavedChangesIntoLive,
   updateMarkdownFrontmatterState,
   createDefaultDirectives,
   compileDirectivesSource,
@@ -231,12 +234,11 @@ export default class CustomDirectivesPlugin extends Plugin {
       this.currentLiveState ||
       defaultState;
 
-    const handleUpdateState = (updater: StateUpdaterFn) => {
-      const nextDefault = updater(defaultState, liveState);
+    const handleUpdateState: UpdateStateFn = (updater, changedVariables) => {
       const targetPath =
         section.sourcePath || this.getTargetMarkdownFile()?.path || '';
       if (targetPath) {
-        void this.persistStateToPath(targetPath, nextDefault);
+        void this.applyStateUpdate(targetPath, updater, changedVariables);
       }
     };
 
@@ -425,6 +427,40 @@ export default class CustomDirectivesPlugin extends Plugin {
     const { liveState } = this.getActiveStates();
     await this.persistStateToPath(activeFile.path, liveState);
     new Notice('Saved live state to YAML frontmatter.');
+  }
+
+  /**
+   * Runs a directive's state update against the current saved and live state, shows the result
+   * in open views, and saves it to frontmatter.
+   */
+  async applyStateUpdate(
+    filePath: string,
+    updater: StateUpdaterFn,
+    changedVariables: string[] = []
+  ): Promise<void> {
+    const file = this.app.vault.getAbstractFileByPath(filePath);
+    if (!(file instanceof TFile)) return;
+
+    const key = normalizePath(filePath);
+    const defaultState = this.getActiveFileDefaultState(file);
+    const liveState = this.liveStateByPath.get(key) || defaultState;
+    const nextDefault = updater(
+      cloneDocumentState(defaultState),
+      cloneDocumentState(liveState)
+    );
+
+    const nextLive = mergeSavedChangesIntoLive(
+      defaultState,
+      nextDefault,
+      liveState,
+      changedVariables
+    );
+    this.liveStateByPath.set(key, nextLive);
+    if (this.getTargetMarkdownFile()?.path === file.path) {
+      this.currentLiveState = nextLive;
+    }
+
+    await this.persistStateToPath(filePath, nextDefault);
   }
 
   async persistStateToPath(filePath: string, nextDefaultState: DocumentState): Promise<void> {

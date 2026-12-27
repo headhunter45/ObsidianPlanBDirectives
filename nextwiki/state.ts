@@ -7,7 +7,10 @@
 import {
   DEFAULT_DOCUMENT_STATE,
   DocumentState,
+  StateUpdaterFn,
+  cloneDocumentState,
   extractStateFromFrontmatter,
+  mergeSavedChangesIntoLive,
 } from '../src/core';
 import type { PageInfo } from './nextwiki';
 
@@ -54,6 +57,23 @@ export function setLiveState(page: Pick<PageInfo, 'wikiId' | 'path' | 'mode'>, s
 
 export function resetLiveState(page: Pick<PageInfo, 'wikiId' | 'path' | 'mode'>, frontmatter: Record<string, unknown>): void {
   setLiveState(page, JSON.parse(JSON.stringify(defaultStateOf(frontmatter))));
+}
+
+/**
+ * Runs a directive's state update as the Obsidian adapter does: the updater
+ * returns the new saved state, and what it changed is applied to the live
+ * state at once. Returns the new saved state for the caller to write.
+ */
+export function applyStateUpdate(
+  page: Pick<PageInfo, 'wikiId' | 'path' | 'mode'>,
+  frontmatter: Record<string, unknown>,
+  updater: StateUpdaterFn,
+  changedVariables: string[] = []
+): DocumentState {
+  const { defaultState, liveState } = statesOf(page, frontmatter);
+  const nextDefault = updater(cloneDocumentState(defaultState), cloneDocumentState(liveState));
+  setLiveState(page, mergeSavedChangesIntoLive(defaultState, nextDefault, liveState, changedVariables));
+  return nextDefault;
 }
 
 /** The frontmatter value the Obsidian adapter writes under the root key. */

@@ -13,7 +13,7 @@ import type { Extension } from '@codemirror/state';
 import { EditorView, ViewPlugin } from '@codemirror/view';
 import {
   DocumentState,
-  StateUpdaterFn,
+  UpdateStateFn,
   compileMarkdownWithDirectives,
   parseFrontmatterFromMarkdown,
   updateMarkdownFrontmatterState,
@@ -28,6 +28,7 @@ import { attemptHeader, listenToCards, runAction } from './assets';
 import { knownDirectiveNames, registryFor } from './registry';
 import {
   FRONTMATTER_ROOT_KEY,
+  applyStateUpdate,
   resetLiveState,
   setLiveState,
   stateToFrontmatter,
@@ -50,13 +51,13 @@ function usesDirective(markdown: string): boolean {
 }
 
 /**
- * Saves new default state. Editors on the working copy write it to the
- * page's frontmatter; readers keep it as live state in their browser,
- * because nothing changes for readers before the next publish.
+ * Saves new default state to the page's frontmatter. Only editors on the
+ * working copy can; for readers a directive's change stays in the live
+ * state in their browser, because nothing changes for readers before the
+ * next publish.
  */
 async function saveDefaultState(page: PageInfo, helpers: PluginHelpers, next: DocumentState): Promise<void> {
   if (!page.canWrite) {
-    setLiveState(page, next);
     return;
   }
   try {
@@ -72,9 +73,10 @@ const directiveSections: SectionRenderer = {
   mount(el, ctx) {
     const root = createRoot(el);
     const render = () => {
-      const { defaultState, liveState } = statesOf(ctx, ctx.frontmatter);
-      const handleUpdateState = (updater: StateUpdaterFn) => {
-        void saveDefaultState(ctx, ctx.helpers, updater(defaultState, liveState));
+      const { liveState } = statesOf(ctx, ctx.frontmatter);
+      const handleUpdateState: UpdateStateFn = (updater, changedVariables) => {
+        const next = applyStateUpdate(ctx, ctx.frontmatter, updater, changedVariables);
+        void saveDefaultState(ctx, ctx.helpers, next);
       };
       const compiled = compileMarkdownWithDirectives(
         ctx.source,
@@ -154,7 +156,8 @@ function editorExtension(info: PageInfo & { helpers: PluginHelpers }): Extension
     getActiveStates: () => statesOf(page, frontmatterOf()),
     getActiveFrontmatter: frontmatterOf,
     getCurrentFilePath: () => info.path,
-    async persistStateToPath(_path, next) {
+    async applyStateUpdate(_path, updater, changedVariables) {
+      const next = applyStateUpdate(page, frontmatterOf(), updater, changedVariables);
       if (!view) {
         return;
       }

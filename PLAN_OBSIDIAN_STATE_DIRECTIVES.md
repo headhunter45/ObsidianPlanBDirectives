@@ -196,7 +196,8 @@ export interface DirectiveContext {
   evaluateExpression: (expr: string) => any;
 
   // State Mutation
-  // Modifies baseline default state. Does not alter temporary interactive liveState directly.
+  // Saves a new baseline default state and applies what changed to liveState,
+  // keeping unrelated live edits.
   updateState: (
     reducer: (defaultState: StateType, liveState: StateType) => StateType
   ) => void;

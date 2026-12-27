@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import esbuild from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -29,9 +30,18 @@ const sharedCss = fs.readFileSync(
 fs.writeFileSync(path.join(__dirname, 'styles.css'), sharedCss, 'utf8');
 fs.writeFileSync(path.join(distDir, 'styles.css'), sharedCss, 'utf8');
 
-fs.copyFileSync(
-  path.join(__dirname, 'manifest.json'),
-  path.join(distDir, 'manifest.json')
+// The built manifest gets its version from Git tags, not from obsidian/manifest.json.
+const version = execFileSync('bash', [path.join(__dirname, '..', 'tools', 'compute-version.sh')], {
+  encoding: 'utf8',
+  stdio: ['ignore', 'pipe', 'inherit'],
+}).trim();
+const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, 'manifest.json'), 'utf8'));
+fs.writeFileSync(
+  path.join(distDir, 'manifest.json'),
+  JSON.stringify({ ...manifest, version }, null, 2) + '\n',
+  'utf8'
 );
 
-console.log('Obsidian plugin build complete: obsidian/dist/{main.js, manifest.json, styles.css}');
+console.log(
+  `Obsidian plugin ${version} build complete: obsidian/dist/{main.js, manifest.json, styles.css}`
+);

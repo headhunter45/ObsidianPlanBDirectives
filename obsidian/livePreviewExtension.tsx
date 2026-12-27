@@ -22,6 +22,7 @@ import {
   resolveStyleParam,
   DocumentState,
   StateUpdaterFn,
+  UpdateStateFn,
   DirectiveRegistry,
 } from '../src/core';
 
@@ -34,7 +35,12 @@ export interface LivePreviewHost {
   getActiveStates(): { defaultState: DocumentState; liveState: DocumentState };
   getActiveFrontmatter(): Record<string, any>;
   getCurrentFilePath(): string;
-  persistStateToPath(filePath: string, nextDefaultState: DocumentState): Promise<void>;
+  /** Saves the state a directive's updater returns and applies its changes to the live state. */
+  applyStateUpdate(
+    filePath: string,
+    updater: StateUpdaterFn,
+    changedVariables?: string[]
+  ): Promise<void>;
 }
 
 export const liveStateRefreshEffect = StateEffect.define<number>();
@@ -624,17 +630,16 @@ export function createLivePreviewExtension(plugin: LivePreviewHost) {
 
         const doc = view.state.doc;
         const fullText = doc.toString();
-        const { defaultState, liveState } = plugin.getActiveStates();
+        const { liveState } = plugin.getActiveStates();
         const parsedFm = parseFrontmatterFromMarkdown(fullText);
         const frontmatter =
           Object.keys(parsedFm).length > 0 ? parsedFm : plugin.getActiveFrontmatter();
         const stateSignature = JSON.stringify({ liveState, frontmatter });
 
-        const handleUpdateState = (updater: StateUpdaterFn) => {
-          const nextDefault = updater(defaultState, liveState);
+        const handleUpdateState: UpdateStateFn = (updater, changedVariables) => {
           const targetPath = plugin.getCurrentFilePath();
           if (targetPath) {
-            void plugin.persistStateToPath(targetPath, nextDefault);
+            void plugin.applyStateUpdate(targetPath, updater, changedVariables);
           }
         };
 
@@ -998,7 +1003,7 @@ export function createLivePreviewExtension(plugin: LivePreviewHost) {
         liveState: DocumentState,
         frontmatter: Record<string, any>,
         stateSignature: string,
-        handleUpdateState: (updater: StateUpdaterFn) => void,
+        handleUpdateState: UpdateStateFn,
         ranges: Range<Decoration>[],
         startOffset = 0,
         endOffset = lineText.length

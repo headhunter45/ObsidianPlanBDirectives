@@ -1,7 +1,6 @@
 {
   "id": "plan-b-extensions",
   "name": "Plan B Extensions",
-  "version": "0.1.0",
   "description": "Plan B directives, document state, live preview and asset review actions for NextWiki.",
   "author": "Tom Hicks"
 }

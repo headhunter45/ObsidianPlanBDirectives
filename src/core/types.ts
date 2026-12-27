@@ -26,6 +26,13 @@ export type StateUpdaterFn = (
   liveState: DocumentState
 ) => DocumentState;
 
+/**
+ * Saves the state returned by `updater`, and applies whatever it changed to the live state.
+ * List a variable in `changedVariables` to apply it to the live state even when its saved
+ * value ends up the same as before.
+ */
+export type UpdateStateFn = (updater: StateUpdaterFn, changedVariables?: string[]) => void;
+
 export interface DirectiveContext {
   kind: DirectiveKind;
   node?: any;
@@ -39,7 +46,7 @@ export interface DirectiveContext {
   evaluateCondition: (expr: ConditionSpec) => boolean;
   evaluateExpression: (expr: string) => any;
   renderMarkdown?: (markdown: string) => React.ReactNode;
-  updateState: (updater: StateUpdaterFn) => void;
+  updateState: UpdateStateFn;
 }
 
 export type DirectiveHandler = (context: DirectiveContext) => React.ReactNode;
