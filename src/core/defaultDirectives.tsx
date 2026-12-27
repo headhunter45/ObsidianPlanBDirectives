@@ -288,20 +288,22 @@ export function createDefaultDirectives(): DirectiveRegistry {
         ctx.updateState((oldDefault, liveState) => {
           const next = JSON.parse(JSON.stringify(oldDefault));
           if (flagKey && next.variables && flagKey in next.variables) {
+            // Start from the live value, since that is what the reader sees.
             const existing = next.variables[flagKey];
+            const live = liveState.variables[flagKey] ?? existing;
             if (isEnumVariable(existing)) {
-              const idx = existing.options.indexOf(existing.value);
+              const idx = existing.options.indexOf(resolveScalarValue(live)!);
               const nextIdx = (idx + 1) % Math.max(1, existing.options.length);
               existing.value = existing.options[nextIdx];
             } else if (typeof existing === 'boolean') {
-              next.variables[flagKey] = !existing;
+              next.variables[flagKey] = !resolveScalarValue(live);
             } else {
-              next.variables[flagKey] = liveState.variables[flagKey];
+              next.variables[flagKey] = live;
             }
             return next;
           }
           return JSON.parse(JSON.stringify(liveState));
-        });
+        }, flagKey ? [flagKey] : []);
       };
 
       return (
@@ -334,6 +336,7 @@ export const DEFAULT_DIRECTIVES_SOURCE = `// Custom Directives Registry & Helper
 //   - evaluateCondition(expr): boolean (accepts declarative attrs object or JS expression string)
 //   - evaluateExpression(expr): any (evaluates JS expression against state)
 //   - updateState((oldDefaultState, liveState) => newDefaultState): saves new default state
+//     and applies the changes to the live state
 
 export default {
   // Example custom directive: :highlight[important text]{color="#fde047"}

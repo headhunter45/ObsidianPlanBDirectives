@@ -67,6 +67,47 @@ export function cloneDocumentState(state: DocumentState): DocumentState {
   return JSON.parse(JSON.stringify(state));
 }
 
+function mergeChangedKeys<T>(
+  saved: Record<string, T>,
+  nextSaved: Record<string, T>,
+  live: Record<string, T>,
+  alwaysApply: string[] = []
+): Record<string, T> {
+  const merged = { ...live };
+  for (const key of new Set([...Object.keys(saved), ...Object.keys(nextSaved)])) {
+    const changed = JSON.stringify(saved[key]) !== JSON.stringify(nextSaved[key]);
+    if (!changed && !alwaysApply.includes(key)) continue;
+    if (key in nextSaved) {
+      merged[key] = nextSaved[key];
+    } else {
+      delete merged[key];
+    }
+  }
+  return merged;
+}
+
+/**
+ * Applies the difference between two saved states to the live state, so that saving a change
+ * shows up immediately without discarding unrelated live edits.
+ */
+export function mergeSavedChangesIntoLive(
+  saved: DocumentState,
+  nextSaved: DocumentState,
+  live: DocumentState,
+  changedVariables: string[] = []
+): DocumentState {
+  return cloneDocumentState({
+    data: mergeChangedKeys(saved.data, nextSaved.data, live.data),
+    variables: mergeChangedKeys(
+      saved.variables,
+      nextSaved.variables,
+      live.variables,
+      changedVariables
+    ),
+    arrays: mergeChangedKeys(saved.arrays, nextSaved.arrays, live.arrays),
+  });
+}
+
 /**
  * Extracts and normalizes DocumentState from parsed YAML frontmatter.
  * Supports arrays nested under either `state.variables.arrays` or `state.arrays`.

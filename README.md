@@ -165,7 +165,7 @@ She holds out a hand.
 ```
 
 - **`callout`** types are `info`, `success`, `warning` and `danger`.
-- **`choice`** adds a button that changes the variable saved in frontmatter: it flips a boolean, moves an enum to its next option, or saves the live value of anything else. If the live value was already loaded, click **Reset** in the State Inspector to see the change.
+- **`choice`** adds a button that changes a variable and saves it to frontmatter: it flips a boolean, moves an enum to its next option, or saves the live value of anything else. The note updates right away, and your other live edits are kept.
 
 ## State Inspector
 
@@ -209,7 +209,7 @@ Each handler receives:
 | `evaluateCondition(spec)` | Tests an attributes object or an expression |
 | `evaluateExpression(expr)` | Returns an expression's value |
 | `renderMarkdown(text)` | Renders a Markdown string |
-| `updateState((saved, live) => next)` | Writes new state to frontmatter |
+| `updateState((saved, live) => next)` | Writes new state to frontmatter and shows the changes |
 
 > [!WARNING]
 > Custom directives and `expr` attributes run as JavaScript inside Obsidian. Only open notes and scripts you trust.

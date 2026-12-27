@@ -11,7 +11,7 @@ import {
   DirectiveKind,
   DirectiveRegistry,
   DocumentState,
-  StateUpdaterFn,
+  UpdateStateFn,
 } from './types';
 import { evaluateCondition, evaluateDynamicExpression } from './conditionEngine';
 import { extractStateFromFrontmatter } from './stateParser';
@@ -470,7 +470,7 @@ export function compileMarkdownWithDirectives(
   source: string,
   liveState: DocumentState | null,
   registry: DirectiveRegistry,
-  updateState: (updater: StateUpdaterFn) => void,
+  updateState: UpdateStateFn,
   rootKey = 'state',
   frontmatterOverride?: Record<string, any>
 ): CompiledMarkdownResult {
@@ -858,7 +858,7 @@ export function compileInlineDirectiveSlice(
   rawSlice: string,
   liveState: DocumentState,
   registry: DirectiveRegistry,
-  updateState: (updater: StateUpdaterFn) => void,
+  updateState: UpdateStateFn,
   frontmatterOverride?: Record<string, any>
 ): { validSyntax: boolean; element: React.ReactNode } {
   try {
