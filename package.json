@@ -2,6 +2,8 @@
   "name": "obsidian-plan-b-extensions",
   "private": true,
   "version": "0.1.0",
+  "license": "MIT",
+  "author": "Tom Hicks <headhunter3@gmail.com>",
   "type": "module",
   "packageManager": "yarn@4.18.1",
   "scripts": {
