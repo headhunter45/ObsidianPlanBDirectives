@@ -267,11 +267,14 @@ To install by hand, run `yarn build` and copy the files in `obsidian/dist/` to `
 | :--- | :--- |
 | `yarn build` | Builds the plugin into `obsidian/dist/` |
 | `yarn typecheck` | Checks types |
+| `yarn test` | Runs the tests |
 | `yarn deploy:obsidian` | Builds, then copies the plugin into your vault |
 
 - `src/core/` holds the directives, conditions, state parsing and Markdown compiler, with no dependency on Obsidian.
 - `src/components/` holds the State Inspector.
 - `obsidian/` holds the plugin itself: Reading View, Live Preview, settings and asset review.
+
+The plugin's version comes from Git tags. [AGENTS.md](AGENTS.md) covers versions, the changelog and releases.
 
 Edit styles in `src/core/directives.css`. The build overwrites `obsidian/styles.css` with it.
 

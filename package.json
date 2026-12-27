@@ -8,6 +8,7 @@
   "packageManager": "yarn@4.18.1",
   "scripts": {
     "typecheck": "tsc --noEmit",
+    "test": "node tests/run.mjs",
     "build": "node obsidian/esbuild.config.mjs",
     "build:obsidian": "node obsidian/esbuild.config.mjs",
     "deploy:obsidian": "yarn build:obsidian && node obsidian/deploy.mjs"

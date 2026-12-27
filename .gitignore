@@ -3,5 +3,6 @@ node_modules/
 .yarn/cache/
 obsidian/dist/
 dist/
+release/
 .DS_Store
 .env
