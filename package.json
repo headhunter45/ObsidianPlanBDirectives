@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "build": "node obsidian/esbuild.config.mjs",
     "build:obsidian": "node obsidian/esbuild.config.mjs",
-    "deploy:obsidian": "yarn build:obsidian && mkdir -p \"$OBSIDIAN_VAULT/.obsidian/plugins/obsidian-plan-b-extensions\" && cp obsidian/dist/* \"$OBSIDIAN_VAULT/.obsidian/plugins/obsidian-plan-b-extensions\""
+    "deploy:obsidian": "yarn build:obsidian && node obsidian/deploy.mjs"
   },
   "dependencies": {
     "@codemirror/state": "^6.5.2",

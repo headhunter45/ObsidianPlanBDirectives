@@ -314,10 +314,10 @@ Before the plugin is approved and submitted to the official Obsidian Community P
 1. **Build the Plugin Bundle**:
    In the repository directory, run:
    ```bash
-   cd Experiments/mdx-preview
+   yarn install
    yarn build:obsidian
    ```
-   This generates the distribution bundle in `Experiments/mdx-preview/obsidian/dist/` containing:
+   This generates the distribution bundle in `obsidian/dist/` containing:
    - `main.js`
    - `manifest.json`
    - `styles.css`
@@ -333,24 +333,26 @@ Before the plugin is approved and submitted to the official Obsidian Community P
    If the `plugins` folder does not exist, create it.
 
 4. **Create the Plugin Directory**:
-   Create a new directory inside `plugins` named `custom-directives`:
+   Create a new directory inside `plugins` named `obsidian-plan-b-extensions`:
    ```bash
-   mkdir -p "<vault-root>/.obsidian/plugins/custom-directives"
+   mkdir -p "<vault-root>/.obsidian/plugins/obsidian-plan-b-extensions"
    ```
 
 5. **Copy the Build Artifacts**:
    Copy the three output files into that folder:
    ```bash
-   cp Experiments/mdx-preview/obsidian/dist/main.js "<vault-root>/.obsidian/plugins/custom-directives/"
-   cp Experiments/mdx-preview/obsidian/dist/manifest.json "<vault-root>/.obsidian/plugins/custom-directives/"
-   cp Experiments/mdx-preview/obsidian/dist/styles.css "<vault-root>/.obsidian/plugins/custom-directives/"
+   cp obsidian/dist/main.js "<vault-root>/.obsidian/plugins/obsidian-plan-b-extensions/"
+   cp obsidian/dist/manifest.json "<vault-root>/.obsidian/plugins/obsidian-plan-b-extensions/"
+   cp obsidian/dist/styles.css "<vault-root>/.obsidian/plugins/obsidian-plan-b-extensions/"
    ```
+
+   Steps 3 to 5 can be automated: copy `.env.example` to `.env`, set `OBSIDIAN_VAULT` to your vault folder, and run `yarn deploy:obsidian`.
 
 6. **Enable Community Plugins in Obsidian**:
    - In Obsidian, open **Settings** -> **Community plugins**.
    - If **Restricted mode** is on, click **Turn on community plugins**.
    - Under **Installed plugins**, click **Check for updates** or the reload refresh icon.
-   - You will see **Custom Directives** in the list.
+   - You will see **Plan B Extensions** in the list.
    - Toggle the switch to **ON** to enable the plugin.
 
 7. **Verify Setup**:
