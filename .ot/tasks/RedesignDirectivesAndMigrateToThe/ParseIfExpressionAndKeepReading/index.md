@@ -15,18 +15,9 @@ tags:
 
 # Parse :::if{expression} and keep reading old forms
 
-## Summary
-
-Describe the user-facing feature or enhancement.
-
-## Requirements
-
-- [ ] Requirement 1
-- [ ] Requirement 2
-
 ## Design / Technical Notes
 
-Architecture decisions and technical implementation details.
+See docs/directives-redesign.md.
 
 ## Overview
 Accept the new expression form for if, unless and var, keep the old attribute forms working, and show a notice in the inspector for each old form.

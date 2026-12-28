@@ -15,18 +15,9 @@ tags:
 
 # Replace custom-directives.js with registerDirective
 
-## Summary
-
-Describe the user-facing feature or enhancement.
-
-## Requirements
-
-- [ ] Requirement 1
-- [ ] Requirement 2
-
 ## Design / Technical Notes
 
-Architecture decisions and technical implementation details.
+See docs/directives-redesign.md.
 
 ## Overview
 Expose registerDirective to other plugins and drop the vault script loader and new Function, which clears the last obsidianmd review error.
