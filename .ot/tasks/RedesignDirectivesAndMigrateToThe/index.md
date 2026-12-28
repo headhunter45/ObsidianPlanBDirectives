@@ -21,7 +21,7 @@ with no JavaScript from vault files. The plan is in docs/directives-redesign.md.
 
 ## Subtasks & Deliverables
 
-- [ ] Decide the if syntax and node shape with the other project
+- [ ] Confirm the if syntax and write its grammar and test cases
 - [ ] Publish the shared parser and expression checker
 - [ ] Declare basic directives in a file
 - [ ] Add registerHelper and declarative helpers
