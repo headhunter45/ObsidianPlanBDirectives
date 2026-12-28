@@ -6,7 +6,8 @@ name: CI
 on:
   push:
     branches: [ "main", "develop" ]
-    tags: [ "v*" ]
+    # Release tags are bare versions such as 1.2.3. The older v-prefixed tags still count.
+    tags: [ "[0-9]*", "v[0-9]*" ]
   pull_request:
     branches: [ "main", "develop" ]
 
@@ -44,13 +45,13 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "artifact=${REPO_NAME}-${VERSION}" >> "$GITHUB_OUTPUT"
 
-          # Only a pushed release tag (v1.2.3 or v1.2.3-rc1, never v*-dev) gets a draft release.
+          # Only a pushed release tag (1.2.3 or 1.2.3-rc1, never *-dev) gets a draft release.
           PUBLISH=false
           if [[ "$REF_TYPE" == "tag" ]]; then
             if [[ "$VERSION" == *-dev ]]; then
               echo "::notice::$REF_NAME is a development tag; no draft release will be created."
-            elif [[ "$REF_NAME" != "v$VERSION" ]]; then
-              echo "::notice::This commit's version is $VERSION (from another tag), not ${REF_NAME#v}; the run for tag v$VERSION creates that draft release."
+            elif [[ "$REF_NAME" != "$VERSION" && "$REF_NAME" != "v$VERSION" ]]; then
+              echo "::notice::This commit's version is $VERSION (from another tag), not ${REF_NAME#v}; the run for tag $VERSION creates that draft release."
             else
               PUBLISH=true
             fi
@@ -94,7 +95,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  # Pushing a release tag (v*, but not v*-dev) creates or updates a draft GitHub
+  # Pushing a release tag (such as 1.2.3, but not *-dev) creates or updates a draft GitHub
   # release holding the plugin built above and the notes from CHANGELOG.md.
   # release.yml publishes it later.
   draft-release:

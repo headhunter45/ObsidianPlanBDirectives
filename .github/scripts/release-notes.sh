@@ -2,7 +2,7 @@
 # Writes the notes from CHANGELOG.md to $RUNNER_TEMP/release-notes.md. Fails if there are none.
 # Used by ci.yml (draft release) and release.yml.
 #
-# Required env: TAG, VERSION (the tag without "v"), RUNNER_TEMP
+# Required env: TAG, VERSION (the tag, without the "v" of older tags), RUNNER_TEMP
 set -euo pipefail
 
 : "${TAG:?TAG is required}" "${VERSION:?VERSION is required}" "${RUNNER_TEMP:?RUNNER_TEMP is required}"

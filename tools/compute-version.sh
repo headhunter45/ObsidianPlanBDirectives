@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# Prints the project version derived from Git tags (without the leading "v").
+# Prints the project version derived from Git tags.
 # The plugin build, CI and the release workflow all call this so they agree on the version.
 #
-# Rules (tags look like v1.2.3 or v1.2.3-suffix):
+# Rules (tags look like 1.2.3 or 1.2.3-suffix; older tags with a leading "v", such as
+# v0.1.0, count too):
 #   1. If the commit has tags, use the greatest release tag (no suffix). If it
 #      only has suffixed tags, use the greatest of those.
 #   2. Otherwise look at all tags reachable from the commit and take the greatest
 #      version. If that tag ends in "-dev", use it as is. Otherwise bump the patch
-#      number by one and append "-dev" (v1.2.3 -> 1.2.4-dev).
+#      number by one and append "-dev" (1.2.3 -> 1.2.4-dev).
 #   3. With no tags at all the version is 0.0.1-dev.
 #
 # Usage: tools/compute-version.sh [--explain] [rev]     (rev defaults to HEAD)
@@ -18,7 +19,7 @@ REV="HEAD"
 for arg in "$@"; do
   case "$arg" in
     --explain) EXPLAIN=1 ;;
-    -h|--help) sed -n '2,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) REV="$arg" ;;
   esac
 done
@@ -43,13 +44,13 @@ if [[ "$(git rev-parse --is-shallow-repository 2>/dev/null || echo false)" == "t
   echo "compute-version: warning: shallow clone, tags may be missing (use fetch-depth: 0)." >&2
 fi
 
-# Reads tag names on stdin and prints the best v<major>.<minor>.<patch>[-suffix] one.
+# Reads tag names on stdin and prints the best [v]<major>.<minor>.<patch>[-suffix] one.
 # mode "head": a release tag beats any suffixed tag, then the higher number wins.
 # mode "ancestor": the higher number wins, then a release tag beats a suffixed one.
 pick_best() {
   awk -v mode="$1" '
-    /^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$/ {
-      core = substr($0, 2); suffix = ""
+    /^v?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$/ {
+      core = $0; sub(/^v/, "", core); suffix = ""
       i = index(core, "-")
       if (i > 0) { suffix = substr(core, i + 1); core = substr(core, 1, i - 1) }
       split(core, p, ".")
@@ -70,7 +71,7 @@ fi
 
 best="$(git tag --merged "$REV" | pick_best ancestor)"
 if [[ -z "$best" ]]; then
-  explain "no v* tags reachable from $REV"
+  explain "no version tags reachable from $REV"
   echo "0.0.1-dev"
   exit 0
 fi

@@ -21,11 +21,11 @@ Get the plugin into Obsidian's community plugin directory, following docs/obsidi
 
 See docs/obsidian-community-release.md.
 
-- [ ] Decide the release tag format: tags without `v`, or a second release under the bare version
+- [x] Decide the release tag format: bare versions such as `0.1.1`
 - [ ] Decide what happens to custom directives from a vault file, which use `new Function`
 - [ ] Get `yarn lint` to report no errors from `obsidianmd/` rules
 - [ ] Decide whether to clear the `typescript-eslint` type-safety errors before submitting
-- [ ] Release a version with the root manifest and the new id, so `main` carries it
+- [ ] Release a version with a bare tag, the root manifest and the new id, so `main` carries it
 - [ ] Submit the repository at community.obsidian.md and fix what the automated review reports
 - [ ] Announce the plugin in the forum and on Discord
 
