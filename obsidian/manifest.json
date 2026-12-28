@@ -1,7 +1,7 @@
 {
   "id": "obsidian-plan-b-extensions",
   "name": "Plan B Extensions",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "minAppVersion": "1.5.0",
   "description": "Stateful markdown directives, conditionals, live YAML state inspector, and Plan B asset approval actions for Obsidian Bases.",
   "author": "Plan B Team",
