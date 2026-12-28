@@ -28,7 +28,7 @@ export class StateInspectorLeaf extends ItemView {
   }
 
   async onOpen(): Promise<void> {
-    this.contentEl.innerHTML = '';
+    this.contentEl.replaceChildren();
     this.contentEl.classList.add('custom-directives-inspector-container');
     this.root = createRoot(this.contentEl);
     this.renderInspector();

@@ -292,7 +292,9 @@ yarn deploy:obsidian
 
 In Obsidian, go to **Settings → Community plugins** and enable **Plan B Extensions**. After later deploys, turn the plugin off and on again to load the new version.
 
-To install by hand, run `yarn build` and copy the files in `obsidian/dist/` to `<vault>/.obsidian/plugins/obsidian-plan-b-extensions/`.
+To install by hand, run `yarn build` and copy the files in `obsidian/dist/` to `<vault>/.obsidian/plugins/plan-b-extensions/`.
+
+Versions before 0.1.1 used the folder `obsidian-plan-b-extensions`. To keep your settings, rename that folder to `plan-b-extensions` before installing the new version.
 
 ## Development
 
@@ -302,6 +304,7 @@ To install by hand, run `yarn build` and copy the files in `obsidian/dist/` to `
 | `yarn build:nextwiki` | Builds only the NextWiki plugin |
 | `yarn typecheck` | Checks types |
 | `yarn test` | Runs the tests |
+| `yarn lint` | Checks the code against Obsidian's plugin guidelines, as the community directory's review does |
 | `yarn deploy:obsidian` | Builds, then copies the plugin into your vault |
 
 - `src/core/` holds the directives, conditions, state parsing and Markdown compiler, with no dependency on Obsidian.
@@ -310,7 +313,7 @@ To install by hand, run `yarn build` and copy the files in `obsidian/dist/` to `
 - `obsidian/` holds the Obsidian plugin: Reading View, Live Preview, settings and asset review.
 - `nextwiki/` holds the NextWiki plugin. `nextwiki/nextwiki.d.ts` is NextWiki's plugin interface, copied from NextWiki.
 
-The plugin's version comes from Git tags. [AGENTS.md](AGENTS.md) covers versions, the changelog and releases.
+The plugin's version comes from Git tags. [AGENTS.md](AGENTS.md) covers versions, the changelog and releases, and [docs/obsidian-community-release.md](docs/obsidian-community-release.md) covers listing the plugin in Obsidian's community plugins.
 
 Edit styles in `src/core/directives.css`. The build overwrites `obsidian/styles.css` with it.
 

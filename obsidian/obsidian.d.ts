@@ -65,9 +65,18 @@ declare module 'obsidian' {
       lineStart: number;
       lineEnd: number;
     } | null;
+    addChild(child: MarkdownRenderChild): void;
+  }
+
+  export class MarkdownRenderChild extends Component {
+    containerEl: HTMLElement;
+    constructor(containerEl: HTMLElement);
   }
 
   export class Component {
+    load(): void;
+    unload(): void;
+    addChild<T extends Component>(component: T): T;
     registerEvent(eventRef: EventRef): void;
     registerDomEvent<K extends keyof DocumentEventMap>(
       el: Document,

@@ -6,6 +6,15 @@ export class TFile {
   constructor(public path: string) {}
 }
 export class ItemView {}
+export class Component {
+  load(): void {}
+  unload(): void {}
+}
+export class MarkdownRenderChild extends Component {
+  constructor(public containerEl: HTMLElement) {
+    super();
+  }
+}
 export class Modal {}
 export class Notice {}
 export class PluginSettingTab {}

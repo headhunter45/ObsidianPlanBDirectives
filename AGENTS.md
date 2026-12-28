@@ -23,7 +23,7 @@ Versions come from Git tags named `v<major>.<minor>.<patch>[-suffix]`, computed 
   `0.2.3-dev`.
 - With no tags at all, the version is `0.0.1-dev`.
 
-The versions in `package.json` and `obsidian/manifest.json` name the release being worked on.
+The versions in `package.json` and `manifest.json` name the release being worked on.
 Don't edit them by hand; `tools/changelog.sh reset` sets them.
 
 ## Changelog
@@ -54,6 +54,6 @@ a draft GitHub release with the built plugin and the changelog notes.
    ```
 
    This empties the changelog and sets the version in its header, `package.json` and
-   `obsidian/manifest.json` to the released version + 0.0.1. Pass a version to use a different
+   `manifest.json` to the released version + 0.0.1. Pass a version to use a different
    one, such as `tools/changelog.sh reset 0.2.0`.
 6. Commit the result, tag that commit `v<next>-dev`, and push both.

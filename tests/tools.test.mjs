@@ -24,8 +24,7 @@ function setup(t, notes = '- Something new.') {
   const read = (file) => fs.readFileSync(path.join(dir, file), 'utf8');
 
   fs.cpSync(path.join(root, 'tools'), path.join(dir, 'tools'), { recursive: true });
-  fs.mkdirSync(path.join(dir, 'obsidian'));
-  for (const file of ['package.json', 'obsidian/manifest.json']) {
+  for (const file of ['package.json', 'manifest.json']) {
     fs.writeFileSync(path.join(dir, file), '{\n  "name": "x",\n  "version": "0.1.0"\n}\n');
   }
   fs.writeFileSync(
@@ -83,7 +82,7 @@ test('reset starts the next version everywhere', (t) => {
   assert.ok(result.ok, result.err);
   assert.equal(repo.changelog('get-version').out, '0.1.1');
   assert.equal(repo.changelog('notes').ok, false);
-  for (const file of ['package.json', 'obsidian/manifest.json']) {
+  for (const file of ['package.json', 'manifest.json']) {
     assert.equal(repo.read(file), '{\n  "name": "x",\n  "version": "0.1.1"\n}\n');
   }
 });

@@ -24,18 +24,21 @@ export function logCompilerNotice(category: string, message: string, details?: a
     recentLogs.shift();
   }
 
-  if (typeof console !== 'undefined' && typeof console.info === 'function') {
+  // Notices are for debugging, so they go to the console's verbose level, hidden by default.
+  if (typeof console !== 'undefined' && typeof console.debug === 'function') {
     if (details !== undefined) {
-      console.info(`[MDX Preview: ${category}] ${message}`, details);
+      console.debug(`[MDX Preview: ${category}] ${message}`, details);
     } else {
-      console.info(`[MDX Preview: ${category}] ${message}`);
+      console.debug(`[MDX Preview: ${category}] ${message}`);
     }
   }
 
   listeners.forEach((fn) => {
     try {
       fn(entry);
-    } catch {}
+    } catch {
+      // A failing listener must not stop the others.
+    }
   });
 }
 

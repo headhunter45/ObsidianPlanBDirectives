@@ -23,7 +23,7 @@ export interface FieldEditorOptions {
 
 /** Fills a dialog's content element with the notes or description editor. */
 export function buildFieldEditor(contentEl: HTMLElement, options: FieldEditorOptions): void {
-  contentEl.innerHTML = '';
+  contentEl.replaceChildren();
   const isNotes = options.field === 'notes';
   let textarea: HTMLTextAreaElement;
   let previewEl: HTMLElement;
@@ -39,16 +39,16 @@ export function buildFieldEditor(contentEl: HTMLElement, options: FieldEditorOpt
     if (tab === 'write') {
       writeTabBtn.classList.add('planb-modal-tab--active');
       previewTabBtn.classList.remove('planb-modal-tab--active');
-      textarea.style.display = '';
-      previewEl.style.display = 'none';
+      textarea.hidden = false;
+      previewEl.hidden = true;
       textarea.focus();
       return;
     }
     writeTabBtn.classList.remove('planb-modal-tab--active');
     previewTabBtn.classList.add('planb-modal-tab--active');
-    textarea.style.display = 'none';
-    previewEl.style.display = '';
-    previewEl.innerHTML = '';
+    textarea.hidden = true;
+    previewEl.hidden = false;
+    previewEl.replaceChildren();
     const md = textarea.value.trim();
     if (!md) {
       const empty = document.createElement('em');
@@ -113,7 +113,7 @@ export function buildFieldEditor(contentEl: HTMLElement, options: FieldEditorOpt
   // Preview pane (hidden initially)
   previewEl = document.createElement('div');
   previewEl.className = 'planb-modal-preview markdown-rendered';
-  previewEl.style.display = 'none';
+  previewEl.hidden = true;
   contentEl.appendChild(previewEl);
 
   // Footer action buttons
@@ -146,7 +146,7 @@ export function buildFieldEditor(contentEl: HTMLElement, options: FieldEditorOpt
   contentEl.appendChild(footer);
 
   // Focus textarea with cursor at end
-  setTimeout(() => {
+  window.setTimeout(() => {
     textarea.focus();
     const len = textarea.value.length;
     textarea.setSelectionRange(len, len);
@@ -167,7 +167,7 @@ export interface AttemptHeaderOptions {
 /** Draws the status pill, action buttons and the description and notes fields. */
 export function renderAttemptHeaderDom(container: HTMLElement, options: AttemptHeaderOptions): void {
   const { approvedId, isApproved, isRejected, isReviewed, attempt } = options.status;
-  container.innerHTML = '';
+  container.replaceChildren();
 
   // 1. Action toolbar
   const bar = document.createElement('div');

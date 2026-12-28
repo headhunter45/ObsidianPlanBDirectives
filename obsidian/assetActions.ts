@@ -1,6 +1,8 @@
 import {
   App,
+  Component,
   MarkdownPostProcessorContext,
+  MarkdownRenderChild,
   MarkdownRenderer,
   Modal,
   Notice,
@@ -61,7 +63,11 @@ class PlanBFieldEditorModal extends Modal {
     super(plugin.app);
   }
 
+  /** Owns what the preview renders, for as long as the modal is open. */
+  private readonly renderComponent = new Component();
+
   onOpen(): void {
+    this.renderComponent.load();
     this.modalEl.classList.add('planb-field-modal');
     const fm = this.app.metadataCache.getFileCache(this.attemptFile)?.frontmatter || {};
     buildFieldEditor(this.contentEl, {
@@ -70,7 +76,7 @@ class PlanBFieldEditorModal extends Modal {
       attemptId: this.attemptId,
       initialValue: String(fm[this.field] ?? ''),
       renderPreview: (el, markdown) => {
-        void MarkdownRenderer.render(this.app, markdown, el, this.attemptFile.path, this.plugin);
+        void MarkdownRenderer.render(this.app, markdown, el, this.attemptFile.path, this.renderComponent);
       },
       onSave: async (value, followUpOp) => {
         await this.app.fileManager.processFrontMatter(this.attemptFile, (fm) => {
@@ -93,7 +99,8 @@ class PlanBFieldEditorModal extends Modal {
   }
 
   onClose(): void {
-    this.contentEl.innerHTML = '';
+    this.renderComponent.unload();
+    this.contentEl.replaceChildren();
   }
 }
 
@@ -125,6 +132,7 @@ export async function executePlanBAssetAction(
 
 function renderAttemptHeader(
   plugin: Plugin,
+  component: Component,
   container: HTMLElement,
   assetId: string,
   attemptId: string,
@@ -136,14 +144,14 @@ function renderAttemptHeader(
     hasManualFields,
     onAction: (op) => {
       void executePlanBAssetAction(plugin, { op, asset: assetId, attempt: attemptId }).then(() => {
-        setTimeout(() => renderAttemptHeader(plugin, container, assetId, attemptId), 120);
+        window.setTimeout(() => renderAttemptHeader(plugin, component, container, assetId, attemptId), 120);
       });
     },
     onEditField: (field) => {
       openFieldEditorModal(plugin, assetId, attemptId, field);
     },
     renderMarkdown: (el, markdown) => {
-      void MarkdownRenderer.render(plugin.app, markdown, el, status.attempt?.path || '', plugin);
+      void MarkdownRenderer.render(plugin.app, markdown, el, status.attempt?.path || '', component);
     },
   });
 }
@@ -151,6 +159,7 @@ function renderAttemptHeader(
 export function registerPlanBAssetActions(plugin: Plugin): void {
   const activeHeaders = new Set<{
     el: HTMLElement;
+    component: Component;
     assetId: string;
     attemptId: string;
     hasManualFields: boolean;
@@ -247,9 +256,12 @@ export function registerPlanBAssetActions(plugin: Plugin): void {
 
     const wrap = document.createElement('div');
     wrap.className = 'planb-asset-header-wrap';
-    renderAttemptHeader(plugin, wrap, assetId, attemptId, hasManualFields);
+    // The header's rendered Markdown lives as long as this section of the note.
+    const component = new MarkdownRenderChild(wrap);
+    ctx.addChild(component);
+    renderAttemptHeader(plugin, component, wrap, assetId, attemptId, hasManualFields);
     heading.parentElement?.insertBefore(wrap, heading);
-    activeHeaders.add({ el: wrap, assetId, attemptId, hasManualFields });
+    activeHeaders.add({ el: wrap, component, assetId, attemptId, hasManualFields });
   });
 
   // Keep any open attempt headers in sync whenever metadata changes
@@ -260,7 +272,7 @@ export function registerPlanBAssetActions(plugin: Plugin): void {
           activeHeaders.delete(entry);
           continue;
         }
-        renderAttemptHeader(plugin, entry.el, entry.assetId, entry.attemptId, entry.hasManualFields);
+        renderAttemptHeader(plugin, entry.component, entry.el, entry.assetId, entry.attemptId, entry.hasManualFields);
       }
     })
   );
