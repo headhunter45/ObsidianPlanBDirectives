@@ -15,18 +15,9 @@ tags:
 
 # Add registerHelper and declarative helpers
 
-## Summary
-
-Describe the user-facing feature or enhancement.
-
-## Requirements
-
-- [ ] Requirement 1
-- [ ] Requirement 2
-
 ## Design / Technical Notes
 
-Architecture decisions and technical implementation details.
+See docs/directives-redesign.md.
 
 ## Overview
 Add helpers.yaml and a registerHelper API, with name arguments and bare zero-argument helpers. Move isWinning, isCurrentScene, hasVisitedScene and the other game checks out of the condition engine into helpers.

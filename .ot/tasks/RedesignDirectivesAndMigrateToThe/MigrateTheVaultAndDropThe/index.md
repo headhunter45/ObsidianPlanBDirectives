@@ -15,9 +15,5 @@ tags:
 
 # Migrate the vault and drop the old forms
 
-## Task Summary
-
-Routine maintenance, cleanup, or dependencies update.
-
 ## Overview
 Run the migration script on the vault, review and commit the diff, move custom-directives.js entries by hand, and remove the old attribute forms a release or two later.

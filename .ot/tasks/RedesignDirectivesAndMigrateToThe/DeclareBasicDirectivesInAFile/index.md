@@ -15,18 +15,9 @@ tags:
 
 # Declare basic directives in a file
 
-## Summary
-
-Describe the user-facing feature or enhancement.
-
-## Requirements
-
-- [ ] Requirement 1
-- [ ] Requirement 2
-
 ## Design / Technical Notes
 
-Architecture decisions and technical implementation details.
+See docs/directives-redesign.md.
 
 ## Overview
 Read directives.yaml and render :color, :badge, :property and the other styling directives from it, with attribute patterns and allowed values. Ship the built-ins in the same format.
