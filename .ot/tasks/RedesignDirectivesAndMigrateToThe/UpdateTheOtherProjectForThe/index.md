@@ -15,7 +15,7 @@ author:
 
 ## Overview
 
-Find out how it parses notes, then have it read both forms through the shared package before the vault is migrated.
+Its own parser builds a mostly linear node tree and evaluates nodes into text spans. Have it read the braces of if, unless and var as one expression while keeping the old forms, evaluate the expression language with helpers from helpers.yaml, and pass the shared test cases before the vault is migrated.
 
 
 ## Acceptance Criteria

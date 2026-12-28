@@ -98,18 +98,17 @@ directive registered as taking an expression into a single attribute:
 :::if{isCurrentScene(scn_town)}   ->   containerDirective  name="if"  attributes={ expr: "isCurrentScene(scn_town)" }
 ```
 
-So every tool sees one node shape: `attributes.expr` holds the expression. That's the shape the
-`expr="..."` form produces today, and tools that skip the rewrite still parse the explicit
-`:::if{expr="isCurrentScene(scn_town)"}` form. The rewrite step should be published as a small
-package so your other project can use the same code.
+So every tool built on `remark-directive` sees one node shape: `attributes.expr` holds the
+expression, which is the shape the `expr="..."` form produces today. Your other project has its
+own parser and reads the braces directly (see [Your other project](#your-other-project)).
 
 Other options, and why they come second:
 
 - **The label:** `:::if[isCurrentScene(scn_town)]` parses with no rewrite, but inline `:if[...]`
   already uses the label for the shown text, so containers and inline would differ.
 - **Always quoted:** `:::if{expr="..."}` needs no rewrite either, but it's longer and expressions
-  with strings need escaped quotes. The migration script can write this form instead if your other
-  project can't take the rewrite step.
+  with strings need escaped quotes. It only helps `remark-directive` tools, and your other project
+  doesn't use it, so the brace form is the recommendation.
 
 ### Helpers
 
@@ -224,18 +223,38 @@ Your `scripts/custom-directives.js`, if you use one, moves by hand: simple entri
 
 ### Your other project
 
-It turns the Markdown into a DOM-like tree of nodes. What changes depends on how it parses:
+It has its own parser: it reads a note into a mostly linear tree of nodes, then evaluates the
+nodes into text spans to render. So `remark-directive`'s limits don't apply to it, and the brace
+form is the simpler one for it to read. The quoted `{expr="..."}` form only helps tools built on
+`remark-directive`, and this project would still have to evaluate the expression either way.
 
-- **If it uses `remark-directive`:** node types and names stay the same
-  (`containerDirective`, `leafDirective`, `textDirective`). Conditions change from attributes like
-  `{ flag: "f_met_karina" }` to `{ expr: "f_met_karina" }`. It needs to run the shared rewrite step
-  before parsing, or the vault keeps the quoted `{expr="..."}` form, which needs no rewrite.
-- **If it evaluates conditions itself:** it should use the shared expression checker and helpers,
-  so it agrees with Obsidian and NextWiki on what each condition means.
-- **If it has its own parser:** it needs to read the new brace form, and the shared package gives
-  it a function that does that.
+What its parser needs:
 
-The backlog task for it starts by finding out which of these applies.
+1. **Read the braces of `if`, `unless` and `var` as one expression.** Take everything between the
+   opening `{` and its matching `}` as text, skipping quoted strings, parentheses and nested
+   braces, and store it on the node as the expression. Other directives keep reading braces as
+   attributes.
+2. **Keep the old forms for a while.** If the braces hold `key=value` pairs, it reads them as
+   today. This lets it run before and after the vault is migrated.
+
+What its evaluator needs:
+
+1. **The expression language.** Names, numbers, strings, `true`/`false`/`null`, comparisons,
+   `&& || !`, `?:`, property access and helper calls. The plan adds a short grammar for this
+   subset to the shared package, so this project can implement it in its own language if it isn't
+   JavaScript, or call the shared checker if it is.
+2. **Helpers.** It can read `helpers.yaml` directly, since those helpers are data, not code. That
+   is a good reason to declare your game helpers (`isCurrentScene`, `hasVisitedScene`, `isWinning`)
+   there rather than in a plugin: every tool then gets them for free. Helpers written in code only
+   exist where that plugin runs, so this project would need its own copy of each.
+3. **Bare names and name arguments.** A bare name calls a helper with no arguments if one exists,
+   and otherwise tests the variable. A helper's name arguments arrive as text.
+
+A shared set of test cases keeps the tools in agreement: a JSON file of conditions, states and
+expected results that Plan B, NextWiki and this project all run.
+
+Order for this project: add the brace reading and the evaluator while keeping the old forms,
+check it against the shared test cases, then migrate the vault.
 
 ## Asset workflow
 
