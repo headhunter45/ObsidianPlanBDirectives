@@ -1,6 +1,6 @@
 name: Release
 
-# Publishes a release for an existing v* tag: validates the tag, requires that CI
+# Publishes a release for an existing version tag (such as 1.2.3): validates the tag, requires that CI
 # (ci.yml, job "Build and Test") already passed on the tagged commit, rebuilds, and
 # publishes the GitHub release (promoting the draft that ci.yml created for the tag,
 # if there is one).
@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Git tag to release (e.g., v1.0.0). -dev tags are never released.'
+        description: 'Git tag to release (e.g., 1.0.0). -dev tags are never released.'
         required: true
         type: string
 
@@ -56,8 +56,8 @@ jobs:
           echo "Target tag: $TAG"
           git fetch origin --tags --force
 
-          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
-            fail "'$TAG' is not a release tag. Tags look like v1.2.3 (or v1.2.3-rc1)."
+          if [[ ! "$TAG" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            fail "'$TAG' is not a release tag. Tags look like 1.2.3 (or 1.2.3-rc1)."
           fi
           if [[ "$TAG" == *-dev ]]; then
             fail "'$TAG' is a development tag; -dev versions are never released."
@@ -72,7 +72,7 @@ jobs:
           # The build derives its version from the tags on the commit; make sure that is this tag.
           COMPUTED=$(./tools/compute-version.sh "$TAG_COMMIT")
           if [[ "$COMPUTED" != "${TAG#v}" ]]; then
-            fail "Commit ${TAG_COMMIT:0:12} would build as version $COMPUTED, not ${TAG#v}, because it carries other tags (tools/compute-version.sh prefers the greatest release tag on a commit). Release the tag matching v$COMPUTED, or remove the extra tags."
+            fail "Commit ${TAG_COMMIT:0:12} would build as version $COMPUTED, not ${TAG#v}, because it carries other tags (tools/compute-version.sh prefers the greatest release tag on a commit). Release the tag matching $COMPUTED, or remove the extra tags."
           fi
 
           {
@@ -121,7 +121,7 @@ jobs:
             echo "Successfully fast-forward merged '$TAG' into main."
           fi
 
-          # 3. Create and push the release/v* branch from the tag commit
+          # 3. Create and push the release/<tag> branch from the tag commit
           RELEASE_BRANCH="release/${TAG}"
           echo "Creating release branch '$RELEASE_BRANCH' from commit $TAG_COMMIT..."
           git checkout -B "$RELEASE_BRANCH" "$TAG_COMMIT"

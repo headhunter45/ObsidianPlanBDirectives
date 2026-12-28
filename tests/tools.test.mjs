@@ -50,13 +50,13 @@ test('version without tags', (t) => {
 
 test('version of tagged and later commits', (t) => {
   const repo = setup(t);
-  repo.tag('v0.1.0-dev');
+  repo.tag('0.1.0-dev');
   assert.equal(repo.version(), '0.1.0-dev');
   repo.commit();
   assert.equal(repo.version(), '0.1.0-dev');
-  repo.tag('v0.1.0-rc1');
+  repo.tag('0.1.0-rc1');
   assert.equal(repo.version(), '0.1.0-rc1');
-  repo.tag('v0.1.0', 'not-a-version');
+  repo.tag('0.1.0', 'not-a-version');
   assert.equal(repo.version(), '0.1.0');
   repo.commit();
   assert.equal(repo.version(), '0.1.1-dev');
@@ -64,8 +64,23 @@ test('version of tagged and later commits', (t) => {
 
 test('version compares numbers, not text', (t) => {
   const repo = setup(t);
-  repo.tag('v0.9.0', 'v0.10.0');
+  repo.tag('0.9.0', '0.10.0');
   assert.equal(repo.version(), '0.10.0');
+});
+
+test('older tags with a v still count', (t) => {
+  const repo = setup(t);
+  repo.tag('v0.1.0');
+  assert.equal(repo.version(), '0.1.0');
+  repo.commit();
+  assert.equal(repo.version(), '0.1.1-dev');
+  repo.tag('0.1.1-dev');
+  repo.commit();
+  assert.equal(repo.version(), '0.1.1-dev');
+  repo.tag('0.1.1');
+  assert.equal(repo.version(), '0.1.1');
+  assert.ok(repo.changelog('reset', '--force').ok);
+  assert.equal(repo.changelog('get-version').out, '0.1.2');
 });
 
 test('changelog notes leave out the header and comments', (t) => {
@@ -77,7 +92,7 @@ test('changelog notes leave out the header and comments', (t) => {
 
 test('reset starts the next version everywhere', (t) => {
   const repo = setup(t);
-  repo.tag('v0.1.0');
+  repo.tag('0.1.0');
   const result = repo.changelog('reset');
   assert.ok(result.ok, result.err);
   assert.equal(repo.changelog('get-version').out, '0.1.1');
@@ -89,7 +104,7 @@ test('reset starts the next version everywhere', (t) => {
 
 test('reset accepts a version', (t) => {
   const repo = setup(t);
-  repo.tag('v0.1.0');
+  repo.tag('0.1.0');
   assert.ok(repo.changelog('reset', 'v0.2.0').ok);
   assert.equal(repo.changelog('get-version').out, '0.2.0');
   assert.equal(repo.changelog('reset', '--force', '1.2').ok, false);
@@ -97,7 +112,7 @@ test('reset accepts a version', (t) => {
 
 test('reset refuses to discard unreleased notes', (t) => {
   const repo = setup(t);
-  repo.tag('v0.1.0-dev');
+  repo.tag('0.1.0-dev');
   assert.equal(repo.changelog('reset', '0.1.1').ok, false);
   assert.match(repo.read('CHANGELOG.md'), /Something new/);
   assert.match(repo.read('package.json'), /0\.1\.0/);

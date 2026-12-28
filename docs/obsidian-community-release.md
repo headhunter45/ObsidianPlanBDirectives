@@ -30,8 +30,8 @@ tag equals that version.
     so it stays `false`.
   - `fundingUrl` only if you take donations. There is none.
 - **A GitHub release per version** whose tag is exactly the manifest's version, with `main.js`,
-  `manifest.json` and optionally `styles.css` attached as files. The release build already
-  attaches all three; see the tag problem below.
+  `manifest.json` and optionally `styles.css` attached as files. Releases are tagged with bare
+  versions such as `0.1.1` for this, and the release build attaches all three files.
 - **Code that passes the automated review.** It checks the
   [submission requirements](https://docs.obsidian.md/community-directory/submission-requirements-for-plugins)
   and [plugin guidelines](https://docs.obsidian.md/Plugins/Releasing/Plugin+guidelines) with
@@ -50,22 +50,20 @@ Already changed for the review:
 - Compiler notices go to `console.debug`, so they stay out of the default console.
 - Timers use `window.setTimeout`, for popout windows.
 
+- Release tags are bare versions such as `0.1.1`, which is what Obsidian downloads from.
+  [tools/compute-version.sh](../tools/compute-version.sh) and the workflows still accept the
+  older `v0.1.0` tag.
+
 Still open, and needing a decision:
 
-1. **Release tags.** Obsidian downloads release files from the tag that equals the manifest
-   version, such as `0.1.1`. This repository tags releases `v0.1.1`, so Obsidian wouldn't find
-   them. Either tag releases without the `v` (which means changing
-   [tools/compute-version.sh](../tools/compute-version.sh) and both workflows), or have the
-   Release workflow also publish a release under the bare version. Tagging without the `v` is
-   simpler and is what most plugins do.
-2. **Custom directives from a vault file.** The plugin runs that file with `new Function`, and the
+1. **Custom directives from a vault file.** The plugin runs that file with `new Function`, and the
    review reports it as an error (`no-new-func`, `no-implied-eval`). Options: leave that feature
    out of the listed build, or replace it with declarative custom directives (templates with
    expressions, no code), as planned for NextWiki.
-3. **TypeScript strictness.** `yarn lint` also reports about 370 type-safety errors from
+2. **TypeScript strictness.** `yarn lint` also reports about 370 type-safety errors from
    `typescript-eslint` (`no-unsafe-*` on values typed `any`). It isn't clear whether the review
    blocks on these. Typing the frontmatter and directive values would clear most of them.
-4. **Warnings** that don't block: `createEl()` instead of `document.createElement`,
+3. **Warnings** that don't block: `createEl()` instead of `document.createElement`,
    `activeDocument` instead of `document`, and settings search definitions for Obsidian 1.13.
    The shared asset UI in `src/assets/` also runs in NextWiki, so it uses plain DOM calls.
 
@@ -75,9 +73,9 @@ settings. The README says so.
 
 ## Steps
 
-1. Settle the tag format (open item 1) and make the next release with it.
-2. Settle custom directives (open item 2), and run `yarn lint` until it reports no errors from
+1. Settle custom directives (open item 1), and run `yarn lint` until it reports no errors from
    `obsidianmd/` rules.
+2. Make the next release with a bare version tag, such as `0.1.1`.
 3. Make sure `main` has the root `manifest.json` with the released version. The Release workflow
    fast-forwards `main` to the tag, so it does once a release is made.
 4. Sign in at <https://community.obsidian.md> with your Obsidian account and link your GitHub
