@@ -208,6 +208,33 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@jsep-plugin/arrow@npm:^1.1.0":
+  version: 1.1.0
+  resolution: "@jsep-plugin/arrow@npm:1.1.0"
+  peerDependencies:
+    jsep: ^0.4.0||^1.0.0
+  checksum: 10c0/fc9d4ff015f3671a4af2eb28fac2b61e602d2eb0aa648fe88e2f32a0622e7a3432136bc01c6eb407f270d27698341a130b15242914e3f0aa846f6926abe7fda6
+  languageName: node
+  linkType: hard
+
+"@jsep-plugin/object@npm:^1.3.0":
+  version: 1.3.0
+  resolution: "@jsep-plugin/object@npm:1.3.0"
+  peerDependencies:
+    jsep: ^0.4.0||^1.0.0
+  checksum: 10c0/c49c507ca8d0c23d2f3bbeefb61a01036fd350310e642eb7152aa0157cae0279e3aec1d8e201ee2e14dcb983ef19ff4060ddad97b3288b5bc599e6bf8dfdcd33
+  languageName: node
+  linkType: hard
+
+"@jsep-plugin/template@npm:^1.1.0":
+  version: 1.1.0
+  resolution: "@jsep-plugin/template@npm:1.1.0"
+  peerDependencies:
+    jsep: ^0.4.0||^1.0.0
+  checksum: 10c0/65e2c04d8598b56ec00cbc6345e625f509cb1612cb21571046f1e1c4c762588669115bcf96e386ea3e7cd69046a43a7118981487a91ce0fb885cc527109523d1
+  languageName: node
+  linkType: hard
+
 "@marijn/find-cluster-break@npm:^1.0.0":
   version: 1.0.4
   resolution: "@marijn/find-cluster-break@npm:1.0.4"
@@ -528,6 +555,13 @@ __metadata:
   version: 4.1.0
   resolution: "is-plain-obj@npm:4.1.0"
   checksum: 10c0/32130d651d71d9564dc88ba7e6fda0e91a1010a3694648e9f4f47bb6080438140696d3e3e15c741411d712e47ac9edc1a8a9de1fe76f3487b0d90be06ac9975e
+  languageName: node
+  linkType: hard
+
+"jsep@npm:^1.6.0":
+  version: 1.6.0
+  resolution: "jsep@npm:1.6.0"
+  checksum: 10c0/68b706c9f8873599ecf9c408b063ce661d1f53e5bceb6c25bf59448c73b1b8d4906ee40f892ccf32d83c6dba70b3aae495f00f3855fa0049025a07eadcd672ea
   languageName: node
   linkType: hard
 
@@ -1114,10 +1148,14 @@ __metadata:
   dependencies:
     "@codemirror/state": "npm:^6.5.2"
     "@codemirror/view": "npm:^6.36.5"
+    "@jsep-plugin/arrow": "npm:^1.1.0"
+    "@jsep-plugin/object": "npm:^1.3.0"
+    "@jsep-plugin/template": "npm:^1.1.0"
     "@types/node": "npm:^22.13.0"
     "@types/react": "npm:^19.0.8"
     "@types/react-dom": "npm:^19.0.3"
     esbuild: "npm:^0.25.0"
+    jsep: "npm:^1.6.0"
     lucide-react: "npm:^0.475.0"
     react: "npm:^19.0.0"
     react-dom: "npm:^19.0.0"

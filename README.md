@@ -82,7 +82,7 @@ Attributes can be separated by spaces or commas, and simple values don't need qu
 | `flag="name"` | Whether a variable is truthy |
 | `var="name"` | A variable's value |
 | `value="literal"` | A literal value |
-| `expr="..."` | A JavaScript expression or a built-in check |
+| `expr="..."` | An expression or a built-in check |
 
 With `var` or `value`, add an operator. Without one, the value is tested for truthiness.
 
@@ -103,6 +103,19 @@ With `var` or `value`, add an operator. Without one, the value is tested for tru
 ```
 
 If a directive has conflicting attributes, the plugin picks one by a fixed order and logs a warning.
+
+### Expressions
+
+Expressions are written like JavaScript but don't run as JavaScript: the plugin reads them itself, so they can only see the note's state. They can use:
+
+- Variables by name, such as `n_visits`, plus `variables`, `arrays` and `data`
+- Numbers, strings, template strings, `true`, `false`, `null`, arrays and objects
+- `+ - * / % **`, comparisons, `&& || ?? !`, `?:`, `.`, `[]` and `?.`
+- The helpers `flag`, `num`, `str`, `getVar`, `isIn`, `hasItem` and `hasMet`
+- Common string, number and array methods such as `includes`, `toUpperCase`, `join` and `toFixed`, and `Math`
+- Arrow functions for array methods, such as `arrays.inventory.some(item => item === "lamp")`
+
+Anything else, such as assignments or reaching `window`, is reported as an expression error. Because nothing is evaluated as code, expressions also work where a page doesn't allow `eval`, such as in NextWiki on Nextcloud 35.
 
 ### Built-in checks
 
@@ -212,7 +225,7 @@ Each handler receives:
 | `updateState((saved, live) => next)` | Writes new state to frontmatter and shows the changes |
 
 > [!WARNING]
-> Custom directives and `expr` attributes run as JavaScript inside Obsidian. Only open notes and scripts you trust.
+> Custom directives run as JavaScript inside Obsidian. Only use scripts you trust.
 
 ## Asset review
 

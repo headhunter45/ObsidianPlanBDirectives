@@ -16,5 +16,6 @@ First release. See the [README](https://github.com/headhunter45/ObsidianPlanBDir
 - A State Inspector in the right sidebar for trying out values live, then saving them to frontmatter or resetting.
 - Support for both Reading View and Live Preview.
 - Custom directives loaded from a JavaScript file in the vault.
+- Expressions in `expr` attributes and `:var` are read by the plugin instead of run as JavaScript, so they can only see the note's state.
 - Review tools for Plan B asset attempts, on attempt notes and Bases cards.
 - A NextWiki version of the plugin, with the same directives, state, Live Preview, State Inspector and asset review. Build it with `yarn build:nextwiki`.

@@ -1,6 +1,7 @@
 import { ConditionSpec, DocumentState, ScalarValue } from './types';
 import { isEnumVariable, resolveScalarValue } from './stateParser';
 import { logCompilerNotice } from './logger';
+import { evaluateSafeExpression } from './safeExpression';
 
 export const LEFT_OPERAND_PRECEDENCE = ['var', 'value', 'flag'] as const;
 
@@ -453,9 +454,7 @@ export function evaluateConditionString(expression: string, state: DocumentState
   }
 
   try {
-    const scope = buildEvaluationScope(state);
-    const fn = new Function(...Object.keys(scope), `return Boolean(${trimmed});`);
-    return Boolean(fn(...Object.values(scope)));
+    return Boolean(evaluateSafeExpression(trimmed, buildEvaluationScope(state)));
   } catch (err: any) {
     logCompilerNotice('Condition Evaluation Notice', `"${trimmed}": ${err?.message || err}`);
     return false;
@@ -474,9 +473,7 @@ export function evaluateDynamicExpression(expression: string, state: DocumentSta
   }
 
   try {
-    const scope = buildEvaluationScope(state);
-    const fn = new Function(...Object.keys(scope), `return (${trimmed});`);
-    const res = fn(...Object.values(scope));
+    const res = evaluateSafeExpression(trimmed, buildEvaluationScope(state));
     if (isEnumVariable(res)) {
       return res.value;
     }
