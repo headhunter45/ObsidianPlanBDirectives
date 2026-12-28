@@ -257,12 +257,14 @@ obsidian://planb-asset?op=approve&asset=<asset_id>&attempt=<attempt_id>
 
 ## In NextWiki
 
-The `nextwiki/` folder holds a second adapter that runs the same directives, state, Live Preview, State Inspector and asset review in NextWiki. Build it and have the Nextcloud admin install it:
+The `nextwiki/` folder holds a second adapter that runs the same directives, state, Live Preview, State Inspector and asset review in NextWiki. Each GitHub release has it as `plan-b-extensions-nextwiki-<version>.zip`. A Nextcloud admin unpacks it and installs the folder:
 
 ```bash
-yarn build:nextwiki
-php occ nextwiki:plugin:install /path/to/nextwiki/dist
+unzip plan-b-extensions-nextwiki-<version>.zip
+php occ nextwiki:plugin:install plan-b-extensions-nextwiki
 ```
+
+To build it from source instead, run `yarn build:nextwiki` and install `nextwiki/dist`.
 
 Differences from Obsidian:
 
