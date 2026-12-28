@@ -897,6 +897,7 @@ span.cd-callout {
 }
 
 .cd-comment-chip {
+  cursor: pointer;
   display: inline-flex;
   align-items: center;
   margin-left: 5px;
@@ -927,6 +928,7 @@ span.cd-callout {
 }
 
 .cd-todo-badge {
+  cursor: pointer;
   display: inline-flex;
   align-items: center;
   margin-right: 5px;
@@ -1404,4 +1406,10 @@ a[href^="obsidian://planb-asset"][href*="op=restore"]:hover {
 .bases-cards-item .bases-cards-cover * {
   user-select: none !important;
   -webkit-user-select: none !important;
+}
+
+/* The asset field editor switches between writing and preview with the hidden attribute. */
+.planb-field-modal [hidden],
+.planb-modal-preview[hidden] {
+  display: none;
 }

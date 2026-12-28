@@ -21,7 +21,7 @@ export class CustomDirectivesSettingTab extends PluginSettingTab {
 
   display(): void {
     const { containerEl } = this;
-    containerEl.innerHTML = '';
+    containerEl.replaceChildren();
 
     new Setting(containerEl)
       .setName('Custom directives file path')

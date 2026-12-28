@@ -270,9 +270,7 @@ class Evaluator {
     }
     const right = this.evaluate(node.right, locals) as any;
     switch (node.operator) {
-      // eslint-disable-next-line eqeqeq
       case '==': return left == right;
-      // eslint-disable-next-line eqeqeq
       case '!=': return left != right;
       case '===': return left === right;
       case '!==': return left !== right;

@@ -132,8 +132,8 @@ export default class CustomDirectivesPlugin extends Plugin {
           for (const range of containerRanges) {
             // If this block is a subsequent paragraph/heading/closing fence inside an already-started container, hide it
             if (sectionInfo.lineStart > range.startLine && sectionInfo.lineStart <= range.endLine) {
-              el.style.display = 'none';
-              el.innerHTML = '';
+              el.hidden = true;
+              el.replaceChildren();
               return;
             }
           }
@@ -166,7 +166,7 @@ export default class CustomDirectivesPlugin extends Plugin {
           return;
         }
 
-        el.innerHTML = '';
+        el.replaceChildren();
         const root = createRoot(el);
         const section: MountedDirectiveSection = {
           root,
@@ -185,7 +185,7 @@ export default class CustomDirectivesPlugin extends Plugin {
     registerPlanBAssetActions(this);
 
     // Trigger initial re-render on any already-open Markdown Reading Views & Live Preview views
-    setTimeout(() => {
+    window.setTimeout(() => {
       this.rerenderAllMarkdownPreviews();
       this.notifyLivePreviewViews();
       this.refreshInspectorLeaves();
@@ -281,7 +281,9 @@ export default class CustomDirectivesPlugin extends Plugin {
           cm.dispatch({
             effects: liveStateRefreshEffect.of(Date.now()),
           });
-        } catch {}
+        } catch {
+          // The editor may already be gone.
+        }
       }
     }
   }
@@ -293,7 +295,9 @@ export default class CustomDirectivesPlugin extends Plugin {
       if (view?.previewMode && typeof view.previewMode.rerender === 'function') {
         try {
           view.previewMode.rerender(true);
-        } catch {}
+        } catch {
+          // A view that can't rerender keeps its old output.
+        }
       }
     }
   }
@@ -302,7 +306,9 @@ export default class CustomDirectivesPlugin extends Plugin {
     for (const section of this.mountedSections) {
       try {
         section.root.unmount();
-      } catch {}
+      } catch {
+        // Already unmounted.
+      }
     }
     this.mountedSections.clear();
   }

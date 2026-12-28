@@ -12,7 +12,7 @@
 #   tools/changelog.sh reset [--force] [version]
 #                                          start the next version: empty the notes and
 #                                          set the version in the header, package.json
-#                                          and obsidian/manifest.json. The version
+#                                          and manifest.json. The version
 #                                          defaults to the latest release + 0.0.1.
 #                                          Refuses if the current notes have not been
 #                                          released (no v<version> tag), unless --force.
@@ -108,7 +108,7 @@ reset() {
   version="${version#v}"
   [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "'$version' is not a version like 1.2.3."
 
-  for file in package.json obsidian/manifest.json; do
+  for file in package.json manifest.json; do
     set_json_version "$PROJECT_ROOT/$file" "$version"
   done
   cat > "$CHANGELOG_FILE" <<EOF

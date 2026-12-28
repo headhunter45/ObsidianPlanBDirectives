@@ -104,7 +104,9 @@ function appendReactNodeToDOM(
       try {
         const rendered = (elem.type as any)(elem.props || {});
         appendReactNodeToDOM(rendered, parent);
-      } catch {}
+      } catch {
+        // A component that throws renders nothing in Live Preview.
+      }
       return;
     }
 
@@ -495,7 +497,6 @@ class TodoPrefixWidget extends WidgetType {
     badge.className = 'cd-todo-badge';
     badge.textContent = 'TODO';
     badge.title = 'Click to edit :todo directive';
-    badge.style.cursor = 'pointer';
     badge.addEventListener('mousedown', (evt) => {
       evt.preventDefault();
       evt.stopPropagation();
@@ -528,7 +529,6 @@ class AnnotationMessageChipWidget extends WidgetType {
     chip.className = this.isTodo ? 'cd-comment-chip cd-todo-chip' : 'cd-comment-chip';
     chip.textContent = this.message;
     chip.title = this.message;
-    chip.style.cursor = 'pointer';
     chip.addEventListener('mousedown', (evt) => {
       evt.preventDefault();
       evt.stopPropagation();
