@@ -5,3 +5,9 @@
   Everything under the header (HTML comments excluded) becomes the GitHub release
   notes; the release version itself comes from the tag. See AGENTS.md.
 -->
+
+## Changed
+
+- In NextWiki, the state inspector asks the sidebar to open by itself only on pages
+  whose frontmatter has a `state` object. This needs a NextWiki build with the new
+  sidebar; older ones ignore it.
