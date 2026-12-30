@@ -24,6 +24,12 @@ export const FRONTMATTER_ROOT_KEY = 'state';
 const liveStates = new Map<string, { live: DocumentState; base: DocumentState }>();
 const listeners = new Map<string, Set<() => void>>();
 
+/** Whether a page's frontmatter holds a state object, as the inspector reads it. */
+export function hasState(frontmatter: Record<string, unknown>): boolean {
+  const value = frontmatter[FRONTMATTER_ROOT_KEY];
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 export function pageKey(page: Pick<PageInfo, 'wikiId' | 'path' | 'mode'>): string {
   return `${page.wikiId}:${page.mode}:${page.path}`;
 }

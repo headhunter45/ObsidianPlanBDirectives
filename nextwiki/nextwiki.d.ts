@@ -74,11 +74,27 @@ export interface CardAction {
 
 export type ProtocolHandler = (params: Record<string, string>, helpers: PluginHelpers) => void | Promise<void>
 
+/**
+ * Something a plugin shows in the right sidebar. By default each panel is a
+ * tab of its own, beside NextWiki's Page tab (properties, outline, links).
+ */
 export interface SidePanel {
 	id: string
+	/** The tab's name, or the section's heading with placement 'page'. */
 	title: string
 	/** Whether the panel shows for this page; it shows on every page without it. */
 	when?(page: PageInfo): boolean
+	/**
+	 * Whether the sidebar should open by itself when this page opens, on this
+	 * panel's tab. The sidebar starts closed otherwise.
+	 */
+	autoOpen?(page: PageInfo): boolean
+	/** 'tab' (the default) for a tab of its own, 'page' for a section at the top of the Page tab. */
+	placement?: 'tab' | 'page'
+	/** SVG markup for the tab's icon; a puzzle piece without it. */
+	icon?: string
+	/** Tabs sort by order, then title. The Page tab is 0 and plugin tabs default to 10. */
+	order?: number
 	mount(el: HTMLElement, ctx: PageInfo & { helpers: PluginHelpers }): void | (() => void)
 }
 

@@ -29,6 +29,7 @@ import { knownDirectiveNames, registryFor } from './registry';
 import {
   FRONTMATTER_ROOT_KEY,
   applyStateUpdate,
+  hasState,
   resetLiveState,
   setLiveState,
   stateToFrontmatter,
@@ -102,6 +103,8 @@ const stateInspector: SidePanel = {
   id: 'plan-b-state',
   title: 'Document state',
   // On every page, as in Obsidian, so an editor can add the first variable.
+  // NextWiki opens its sidebar on this tab only for pages that have state.
+  autoOpen: (page) => hasState(page.frontmatter),
   mount(el, ctx) {
     el.classList.add('custom-directives-inspector-container');
     const root = createRoot(el);

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyStateUpdate, statesOf, stateToFrontmatter } from '../nextwiki/state';
+import { applyStateUpdate, hasState, statesOf, stateToFrontmatter } from '../nextwiki/state';
 
 const page = { wikiId: 1, path: 'note.md', mode: 'published' as const };
 const frontmatter = { state: { variables: { visits: 1, met: false, arrays: { people: ['Karina'] } } } };
@@ -48,4 +48,12 @@ test('a saved update is not applied twice when the page comes back with it', () 
   applyStateUpdate(editor, fm, (s) => ({ ...s, variables: { ...s.variables, visits: 2 } }), [], true);
   const saved = { state: { variables: { visits: 2 } } };
   assert.equal(statesOf(editor, saved).liveState.variables.visits, 2);
+});
+
+test('only a state object counts as state, for opening the sidebar', () => {
+  assert.equal(hasState(frontmatter), true);
+  assert.equal(hasState({ title: 'Plain' }), false);
+  assert.equal(hasState({ state: null }), false);
+  assert.equal(hasState({ state: ['a'] }), false);
+  assert.equal(hasState({ state: 'on' }), false);
 });
