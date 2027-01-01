@@ -18,3 +18,5 @@
 - In NextWiki, the state inspector asks the sidebar to open by itself only on pages
   whose frontmatter has a `state` object. This needs a NextWiki build with the new
   sidebar; older ones ignore it.
+- Building needs Node.js 24, as `.nvmrc` and `engines` in package.json now say; CI and release
+  builds read the version from `.nvmrc`.
