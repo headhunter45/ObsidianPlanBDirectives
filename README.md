@@ -277,7 +277,7 @@ Differences from Obsidian:
 
 ## Install from source
 
-The plugin needs Obsidian 1.5.0 or later. Building it needs Node.js 20.12 or later, and Yarn through Corepack.
+The plugin needs Obsidian 1.5.0 or later. Building it needs Node.js 24 (the version in `.nvmrc`) and Yarn through Corepack.
 
 ```bash
 yarn install
